@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% block title %}{{ patient.full_name }} ({{ patient.registration_id }}) — MaternalCare{% endblock %}
+{% block content %}
+<div class="card">
+  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;align-items:flex-start;">
+    <div>
+      <h2 style="margin-bottom:0.25rem;">{{ patient.full_name }} ({{ patient.age }} yrs)</h2>
+      <div class="muted">
+        Reg ID: <span class="mono"><strong>{{ patient.registration_id }}</strong></span>
+        {% if patient.abha_number %}
+          · Simulated ABHA: <span class="mono"><strong>{{ patient.abha_number }}</strong></span>
+        {% endif %}
+        · Phone: {{ patient.phone }}
+      </div>
+      <div class="muted">
+        Hospital: {{ patient.hospital_name }} · Assigned ASHA: {{ patient.worker_name or 'Unassigned' }}
+        {% if patient.lmp_date %} · LMP: {{ patient.lmp_date }}{% endif %}
+      </div>
+      <div class="muted">
+        Address: {{ patient.address }}
+        {% if patient.latitude and patient.longitude %}
+          · GPS: <span class="mono">{{ patient.latitude }}, {{ patient.longitude }}</span>
+          (<a href="https://maps.google.com/?q={{ patient.latitude }},{{ patient.longitude }}" target="_blank" rel="noopener">Map</a>)
+        {% endif %}
+      </div>
+    </div>
+    <div style="text-align:right;">
+      <span class="badge badge-{{ patient.case_status }}">{{ patient.case_status|upper }}</span>
+      <div style="margin-top:0.35rem;">
+        Next Due: <strong>{{ latest_checkup.next_checkup_date if latest_checkup and latest_checkup.next_checkup_date else 'Not scheduled' }}</strong>
+      </div>
+      {% if patient.overdue_since %}
+        <div class="muted">Overdue since {{ patient.overdue_since }} ({{ days_overdue }}d)</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  {% if current_user.role == 'staff' %}
+  <section class="card">
+    <h3>Record Antenatal Checkup</h3>
+    <p class="muted">Recording a verified checkup resolves active overdue/escalation status and schedules the next due date.</p>
+    <form method="post" action="{{ url_for('add_checkup', patient_id=patient.id) }}">
+      <div class="grid grid-2" style="gap:0.75rem;">
+        <div>
+          <label for="checkup_date">Checkup Date *</label>
+          <input id="checkup_date" name="checkup_date" type="date" value="{{ today_iso }}" required>
+        </div>
+        <div>
+          <label for="next_checkup_date">Next Checkup Due Date</label>
+          <input id="next_checkup_date" name="next_checkup_date" type="date">
+        </div>
+      </div>
+
+      <div class="grid grid-2" style="gap:0.75rem;">
+        <div>
+          <label for="bp_systolic">Systolic BP (mmHg)</label>
+          <input id="bp_systolic" name="bp_systolic" type="number" min="50" max="260" placeholder="e.g. 118">
+        </div>
+        <div>
+          <label for="bp_diastolic">Diastolic BP (mmHg)</label>
+          <input id="bp_diastolic" name="bp_diastolic" type="number" min="30" max="160" placeholder="e.g. 76">
+        </div>
+      </div>
+
+      <div class="grid grid-2" style="gap:0.75rem;">
+        <div>
+          <label for="weight_kg">Weight (kg)</label>
+          <input id="weight_kg" name="weight_kg" type="number" step="0.1" min="25" max="200" placeholder="e.g. 56.5">
+        </div>
+        <div>
+          <label for="hb_level">Hemoglobin (g/dL)</label>
+          <input id="hb_level" name="hb_level" type="number" step="0.1" min="2" max="22" placeholder="e.g. 11.4">
+        </div>
+      </div>
+
+      <label for="notes">Clinical Notes</label>
+      <textarea id="notes" name="notes" rows="2" placeholder="ANC observations, supplements, care plan"></textarea>
+
+      <input type="hidden" name="verified" value="1">
+      <button class="btn" type="submit">Save Verified Checkup</button>
+    </form>
+  </section>
+  {% endif %}
+
+  {% if current_user.role in ('staff', 'asha') %}
+  <section class="card">
+    <h3>Record Follow-Up Attempt</h3>
+    <form method="post" action="{{ url_for('add_followup', patient_id=patient.id) }}">
+      <div class="grid grid-2" style="gap:0.75rem;">
+        <div>
+          <label for="followup_date">Follow-up Date *</label>
+          <input id="followup_date" name="followup_date" type="date" value="{{ today_iso }}" required>
+        </div>
+        <div>
+          <label for="outcome">Outcome *</label>
+          <select id="outcome" name="outcome" required>
+            <option value="contacted">Contacted (Phone / Family)</option>
+            <option value="visited">Home Visit Completed</option>
+            <option value="rescheduled">Visit Rescheduled</option>
+            <option value="unreachable">Unreachable</option>
+            <option value="resolved">Accompanied / Resolved</option>
+          </select>
+        </div>
+      </div>
+      <label for="remarks">Remarks</label>
+      <textarea id="remarks" name="remarks" rows="2" placeholder="Follow-up notes or barrier reported"></textarea>
+      <button class="btn btn-teal" type="submit">Save Follow-Up</button>
+    </form>
+  </section>
+  {% endif %}
+</div>
+
+<div class="card table-wrap">
+  <h3>Checkup History ({{ checkups|length }})</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>BP</th>
+        <th>Weight</th>
+        <th>Hb</th>
+        <th>Next Due Date</th>
+        <th>Notes</th>
+        <th>Recorded By</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in checkups %}
+      <tr>
+        <td><strong>{{ c.checkup_date }}</strong></td>
+        <td>
+          {% if c.bp_systolic and c.bp_diastolic %}
+            {{ c.bp_systolic }}/{{ c.bp_diastolic }}
+            {% if c.bp_systolic >= 140 or c.bp_diastolic >= 90 %}
+              <span class="badge badge-escalated">High</span>
+            {% endif %}
+          {% else %}—{% endif %}
+        </td>
+        <td>{{ c.weight_kg ~ ' kg' if c.weight_kg else '—' }}</td>
+        <td>
+          {% if c.hb_level %}
+            {{ c.hb_level }} g/dL
+            {% if c.hb_level < 10.0 %}<span class="badge badge-overdue">Low</span>{% endif %}
+          {% else %}—{% endif %}
+        </td>
+        <td><strong>{{ c.next_checkup_date or 'Not scheduled' }}</strong></td>
+        <td>{{ c.notes or '—' }}</td>
+        <td class="muted">{{ c.recorded_by_name or 'Staff' }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="muted">No checkups recorded yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card table-wrap">
+  <h3>Follow-Up Log ({{ followups|length }})</h3>
+  <table>
+    <thead>
+      <tr><th>Date</th><th>Outcome</th><th>Remarks</th><th>Worker</th></tr>
+    </thead>
+    <tbody>
+      {% for f in followups %}
+      <tr>
+        <td>{{ f.followup_date }}</td>
+        <td><span class="badge badge-active">{{ f.outcome|upper }}</span></td>
+        <td>{{ f.remarks or '—' }}</td>
+        <td class="muted">{{ f.worker_name or 'Staff' }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4" class="muted">No follow-up attempts recorded yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

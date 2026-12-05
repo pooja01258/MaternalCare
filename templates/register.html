@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Register Pregnancy — MaternalCare{% endblock %}
+{% block content %}
+<div class="grid grid-2">
+  <section class="card">
+    <h2>1. Simulated ABHA Autofill (Prototype)</h2>
+    <p class="muted">{{ abha_notice }}</p>
+    <div class="search-row" style="margin-bottom:0.75rem;">
+      <input id="abhaLookupInput" value="{{ request.args.get('abha', '') }}" placeholder="14-digit ABHA (XX-XXXX-XXXX-XXXX)">
+      <button type="button" class="btn btn-teal" onclick="fetchAbhaProfile()">Fetch ABHA Details</button>
+    </div>
+    <div id="abhaLookupMsg" class="muted"></div>
+    {% if sample_abha %}
+    <div style="margin-top:0.75rem;">
+      <div class="muted">Sample unregistered mock ABHA IDs (click to fill):</div>
+      <div class="chip-list">
+        {% for s in sample_abha %}
+        <button type="button" class="chip mono" onclick="useSampleAbha('{{ s.abha_number }}')">
+          {{ s.abha_number }} ({{ s.full_name }})
+        </button>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>2. Register Pregnancy Record</h2>
+    <p class="muted">A unique MaternalCare Registration ID (<span class="mono">MC-YYYY-NNNN</span>) is generated automatically. Aadhaar is not required.</p>
+    <form method="post">
+      <label for="abha_number">Simulated ABHA Number (optional)</label>
+      <input id="abha_number" name="abha_number" value="{{ form.get('abha_number', request.args.get('abha', '')) }}" placeholder="XX-XXXX-XXXX-XXXX">
+
+      <label for="full_name">Full Name *</label>
+      <input id="full_name" name="full_name" value="{{ form.get('full_name', '') }}" required>
+
+      <div class="grid grid-2" style="gap:0.75rem;">
+        <div>
+          <label for="age">Age (years) *</label>
+          <input id="age" name="age" type="number" min="12" max="65" value="{{ form.get('age', '') }}" required>
+        </div>
+        <div>
+          <label for="phone">Contact Phone *</label>
+          <input id="phone" name="phone" value="{{ form.get('phone', '') }}" required>
+        </div>
+      </div>
+
+      <label for="address">Address / Village / Ward *</label>
+      <input id="address" name="address" value="{{ form.get('address', '') }}" required>
+
+      <div class="grid grid-2" style="gap:0.75rem;">
+        <div>
+          <label for="hospital_id">Hospital / PHC *</label>
+          <select id="hospital_id" name="hospital_id" required>
+            {% for h in hospitals %}
+            <option value="{{ h.id }}" {% if form.get('hospital_id')|string == h.id|string %}selected{% endif %}>
+              {{ h.name }} ({{ h.code }})
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="assigned_worker_id">Assigned ASHA / ANM Worker</label>
+          <select id="assigned_worker_id" name="assigned_worker_id">
+            <option value="">-- Select Worker --</option>
+            {% for w in workers %}
+            <option value="{{ w.id }}" {% if form.get('assigned_worker_id')|string == w.id|string %}selected{% endif %}>
+              {{ w.full_name }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-2" style="gap:0.75rem;">
+        <div>
+          <label for="lmp_date">LMP Date (optional)</label>
+          <input id="lmp_date" name="lmp_date" type="date" value="{{ form.get('lmp_date', '') }}">
+        </div>
+        <div>
+          <label for="initial_checkup_date">Initial Checkup Date (optional)</label>
+          <input id="initial_checkup_date" name="initial_checkup_date" type="date" value="{{ form.get('initial_checkup_date', today_iso) }}">
+        </div>
+      </div>
+
+      <label for="initial_next_due">Next Checkup Due Date (optional)</label>
+      <input id="initial_next_due" name="initial_next_due" type="date" value="{{ form.get('initial_next_due', '') }}">
+
+      <button class="btn" type="submit">Create Registration Record</button>
+    </form>
+  </section>
+</div>
+
+<script>
+async function fetchAbhaProfile() {
+  const input = document.getElementById('abhaLookupInput').value.trim();
+  const msg = document.getElementById('abhaLookupMsg');
+  if (!input) {
+    msg.textContent = 'Enter a 14-digit mock ABHA number first.';
+    return;
+  }
+  msg.textContent = 'Looking up simulated ABHA registry...';
+  try {
+    const resp = await fetch('/api/abha/lookup?abha=' + encodeURIComponent(input));
+    const data = await resp.json();
+    if (!resp.ok) {
+      msg.textContent = data.message || 'Lookup failed.';
+      return;
+    }
+    if (data.status === 'registered_patient') {
+      msg.innerHTML = 'Already registered as <strong>' + data.patient.registration_id +
+        '</strong> (<a href="/patient/' + data.patient.id + '">open record</a>).';
+      return;
+    }
+    if (data.status === 'mock_abha_found') {
+      const p = data.profile;
+      document.getElementById('abha_number').value = data.abha_number;
+      document.getElementById('full_name').value = p.full_name;
+      document.getElementById('age').value = p.age;
+      document.getElementById('phone').value = p.phone;
+      document.getElementById('address').value = p.address;
+      if (p.hospital_id) {
+        document.getElementById('hospital_id').value = String(p.hospital_id);
+      }
+      msg.textContent = 'Autofilled from simulated ABHA profile (' + p.blood_group + ').';
+      return;
+    }
+    msg.textContent = 'No mock ABHA record matched ' + data.abha_number + '. You can still enter details manually.';
+  } catch (e) {
+    msg.textContent = 'Error contacting local ABHA simulation endpoint.';
+  }
+}
+
+function useSampleAbha(num) {
+  document.getElementById('abhaLookupInput').value = num;
+  fetchAbhaProfile();
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  if (document.getElementById('abhaLookupInput').value.trim()) {
+    fetchAbhaProfile();
+  }
+});
+</script>
+{% endblock %}

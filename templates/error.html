@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Error {{ code }} — MaternalCare{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>{{ code }} — {{ title }}</h2>
+  <p>{{ message }}</p>
+  <a class="btn" href="{{ url_for('index') if current_user and current_user.role != 'asha' else url_for('worker_app') }}">
+    Return Home
+  </a>
+</div>
+{% endblock %}

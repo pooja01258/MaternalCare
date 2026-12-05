@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Simulated ABHA Lookup — MaternalCare{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Simulated ABHA Record Lookup (Prototype)</h2>
+  <p class="muted">{{ abha_notice }}</p>
+  <form method="get" class="search-row">
+    <input name="abha" value="{{ abha_query }}" placeholder="Enter 14-digit ABHA (e.g. 27-1137-1251-1389)">
+    <button class="btn" type="submit">Lookup ABHA</button>
+  </form>
+
+  {% if error %}
+    <div class="flash flash-error" style="margin-top:0.85rem;">{{ error }}</div>
+  {% elif result %}
+    <div style="margin-top:1rem;padding:1rem;border:1px solid var(--border);border-radius:8px;background:#f9fbff;">
+      <div class="muted">{{ result.prototype_notice }}</div>
+      {% if result.status == 'registered_patient' %}
+        <h3 style="margin-top:0.4rem;">Registered MaternalCare Patient Found</h3>
+        <p>
+          <strong>{{ result.patient.full_name }}</strong> · Reg ID: <span class="mono">{{ result.patient.registration_id }}</span>
+          · ABHA: <span class="mono">{{ result.abha_number }}</span>
+          · Status: <span class="badge badge-{{ result.patient.case_status }}">{{ result.patient.case_status|upper }}</span>
+        </p>
+        <p class="muted">
+          Hospital: {{ result.patient.hospital_name }} · ASHA: {{ result.patient.worker_name or 'Unassigned' }}
+          {% if result.patient.latest_checkup %}
+            · Next Due: <strong>{{ result.patient.latest_checkup.next_checkup_date or 'Not scheduled' }}</strong>
+          {% endif %}
+        </p>
+        <a class="btn btn-sm" href="{{ url_for('patient_detail', patient_id=result.patient.id) }}">Open Patient Record</a>
+      {% elif result.status == 'mock_abha_found' %}
+        <h3 style="margin-top:0.4rem;">Mock ABHA Directory Profile (Not Yet Registered)</h3>
+        <p>
+          <strong>{{ result.profile.full_name }}</strong> ({{ result.profile.age }} yrs, Blood Group {{ result.profile.blood_group }})<br>
+          Phone: {{ result.profile.phone }} · Address: {{ result.profile.address }} · Linked Facility: {{ result.profile.hospital_name }}
+        </p>
+        {% if current_user.role == 'staff' %}
+          <a class="btn btn-teal btn-sm" href="{{ url_for('register_patient', abha=result.abha_number) }}">
+            Register Patient with ABHA Autofill →
+          </a>
+        {% endif %}
+      {% else %}
+        <p style="margin-top:0.5rem;">No simulated ABHA profile matched <span class="mono">{{ result.abha_number }}</span>.</p>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>
+
+<div class="grid grid-2">
+  <section class="card">
+    <h3>Sample Registered ABHA Numbers</h3>
+    <div class="chip-list">
+      {% for s in sample_registered %}
+      <a class="chip mono" href="{{ url_for('abha_portal', abha=s.abha_number) }}">
+        {{ s.abha_number }} · {{ s.full_name }} ({{ s.case_status }})
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="card">
+    <h3>Sample Unregistered Mock ABHA IDs (for New Registration)</h3>
+    <div class="chip-list">
+      {% for s in sample_unregistered %}
+      <a class="chip mono" href="{{ url_for('abha_portal', abha=s.abha_number) }}">
+        {{ s.abha_number }} · {{ s.full_name }}
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

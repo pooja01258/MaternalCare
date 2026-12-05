@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}SQLite Optimization &amp; Rate Limiter — MaternalCare{% endblock %}
+{% block content %}
+<div class="grid grid-2">
+  <section class="card">
+    <h2>Compact SQLite Storage</h2>
+    <p class="muted">
+      Normalized integer foreign keys, <span class="mono">WITHOUT ROWID</span> mock ABHA table, targeted covering indexes,
+      <span class="mono">PRAGMA auto_vacuum = INCREMENTAL</span>, and <span class="mono">VACUUM</span> compaction keep the database tiny.
+    </p>
+    <table>
+      <tbody>
+        <tr><th>Database File Size</th><td><strong>{{ storage.file_kb }} KB</strong> ({{ storage.file_bytes }} bytes)</td></tr>
+        <tr><th>WAL Size</th><td>{{ storage.wal_bytes }} bytes ({{ storage.journal_mode }})</td></tr>
+        <tr><th>Page Size / Count</th><td>{{ storage.page_size }} B × {{ storage.page_count }} pages (freelist: {{ storage.freelist_count }})</td></tr>
+        <tr><th>Auto-Vacuum Mode</th><td><span class="mono">{{ storage.auto_vacuum }}</span></td></tr>
+        <tr><th>Total Records Across All Tables</th><td><strong>{{ storage.total_rows }}</strong></td></tr>
+      </tbody>
+    </table>
+    <div style="margin-top:0.85rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
+      <form method="post" action="{{ url_for('system_compact') }}">
+        <button class="btn" type="submit">Run VACUUM &amp; Compact SQLite</button>
+      </form>
+      <a class="btn btn-secondary" href="{{ url_for('api_system_storage') }}">Storage JSON</a>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Sliding-Window Rate Limiter</h2>
+    <p class="muted">
+      Every route enforces per-client sliding-window limits and returns HTTP <span class="mono">429 Too Many Requests</span> with
+      <span class="mono">Retry-After</span> and <span class="mono">X-RateLimit-*</span> headers.
+    </p>
+    <table>
+      <thead><tr><th>Tier</th><th>Max Requests</th><th>Window</th></tr></thead>
+      <tbody>
+        {% for tier, rule in rl_stats.rules.items() %}
+        <tr>
+          <td><span class="mono"><strong>{{ tier }}</strong></span></td>
+          <td>{{ rule.max_requests }}</td>
+          <td>{{ rule.window_seconds }}s</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="muted" style="margin-top:0.75rem;">
+      Allowed requests: <strong>{{ rl_stats.total_allowed }}</strong> ·
+      Blocked (429): <strong>{{ rl_stats.total_blocked }}</strong> ·
+      Active client buckets: <strong>{{ rl_stats.active_buckets }}</strong>
+    </p>
+  </section>
+</div>
+
+<div class="card table-wrap">
+  <h3>Table Row Distribution</h3>
+  <table>
+    <thead><tr><th>Table</th><th>Rows</th></tr></thead>
+    <tbody>
+      {% for tbl, cnt in storage.row_counts.items() %}
+      <tr><td class="mono">{{ tbl }}</td><td>{{ cnt }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

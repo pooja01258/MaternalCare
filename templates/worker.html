@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="theme-color" content="#0b7a75">
+  <title>MaternalCare Worker App (ASHA / ANM)</title>
+  <link rel="manifest" href="{{ url_for('pwa_manifest') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/worker.css') }}">
+</head>
+<body>
+  <header class="w-header">
+    <div>
+      <div class="w-title">MaternalCare Worker</div>
+      <div class="w-sub">
+        {{ current_user.full_name }} ({{ current_user.role|upper }})
+      </div>
+    </div>
+    <div style="display:flex;gap:0.4rem;align-items:center;">
+      {% if current_user.role != 'asha' %}
+        <a class="w-btn-ghost" href="{{ url_for('index') }}">Hospital Web</a>
+      {% endif %}
+      <a class="w-btn-ghost" href="{{ url_for('logout') }}">Switch</a>
+    </div>
+  </header>
+
+  <div class="w-banner">
+    Prototype Worker App (PWA / Android APK) · Address, Phone &amp; GPS Location Tracking
+  </div>
+
+  <main class="w-main">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}
+        <div class="w-flash w-flash-{{ cat }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    {% if current_user.role != 'asha' and workers %}
+    <form method="get" class="w-card">
+      <input type="hidden" name="tab" value="{{ tab }}">
+      <label class="w-label" for="worker_id">Previewing Worker Queue</label>
+      <div style="display:flex;gap:0.5rem;">
+        <select id="worker_id" name="worker_id" class="w-input" style="margin:0;">
+          {% for w in workers %}
+          <option value="{{ w.id }}" {% if w.id == selected_worker_id %}selected{% endif %}>{{ w.full_name }}</option>
+          {% endfor %}
+        </select>
+        <button class="w-btn" type="submit">Load</button>
+      </div>
+    </form>
+    {% endif %}
+
+    {% if tab in ('assigned', 'overdue') %}
+    <form method="get" class="w-card">
+      <input type="hidden" name="tab" value="{{ tab }}">
+      {% if current_user.role != 'asha' %}
+        <input type="hidden" name="worker_id" value="{{ selected_worker_id }}">
+      {% endif %}
+      <label class="w-label" for="q">Find by ABHA Number, Registration ID, or Name</label>
+      <div style="display:flex;gap:0.5rem;">
+        <input id="q" name="q" value="{{ q }}" class="w-input" style="margin:0;" placeholder="e.g. 27-1137-... or MC-2026-0001">
+        <button class="w-btn" type="submit">Search</button>
+      </div>
+    </form>
+    {% endif %}
+
+    {% if abha_lookup and abha_lookup.status == 'registered_patient' %}
+      <div class="w-card" style="border-left:4px solid #0b7a75;">
+        <div class="w-muted">{{ abha_lookup.prototype_notice }}</div>
+        <strong>{{ abha_lookup.patient.full_name }}</strong>
+        ({{ abha_lookup.patient.registration_id }} · ABHA {{ abha_lookup.abha_number }})
+        <div class="w-muted">
+          Address: {{ abha_lookup.patient.address }} · Ph: {{ abha_lookup.patient.phone }}<br>
+          Next Due: <strong>{{ abha_lookup.patient.latest_checkup.next_checkup_date if abha_lookup.patient.latest_checkup else 'Not scheduled' }}</strong>
+        </div>
+        <a class="w-btn w-btn-sm" style="margin-top:0.5rem;" href="{{ url_for('patient_detail', patient_id=abha_lookup.patient.id) }}">Open Case</a>
+      </div>
+    {% elif abha_lookup and abha_lookup.status == 'mock_abha_found' %}
+      <div class="w-card" style="border-left:4px solid #0f62fe;">
+        <strong>Mock ABHA Profile Found:</strong> {{ abha_lookup.profile.full_name }} ({{ abha_lookup.abha_number }}).
+        Not yet registered at a participating hospital.
+      </div>
+    {% endif %}
+
+    {% if tab == 'alerts' %}
+      <h3 class="w-section-title">Worker Notifications ({{ alerts|length }})</h3>
+      {% for a in alerts %}
+        <div class="w-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="w-badge w-badge-overdue">{{ 'READ' if a.is_read else 'NEW NOTIFICATION' }}</span>
+            {% if not a.is_read %}
+            <form method="post" action="{{ url_for('mark_alert_read', alert_id=a.id) }}">
+              <button class="w-btn w-btn-sm" type="submit">Mark Read</button>
+            </form>
+            {% endif %}
+          </div>
+          <p style="margin:0.4rem 0;">{{ a.message }}</p>
+          <a class="w-link" href="{{ url_for('patient_detail', patient_id=a.patient_id) }}">Open Patient Details →</a>
+        </div>
+      {% else %}
+        <div class="w-card w-muted">No notifications assigned to this worker.</div>
+      {% endfor %}
+
+    {% elif tab == 'locations' %}
+      <section class="w-card" style="border-left:4px solid #0b7a75;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+          <div>
+            <strong>Live Worker GPS Tracking</strong>
+            <div id="workerLocStatus" class="w-muted">
+              {% if selected_worker and selected_worker.last_lat %}
+                Last GPS: <span class="mono">{{ selected_worker.last_lat }}, {{ selected_worker.last_lng }}</span>
+                ({{ selected_worker.location_updated_at }})
+              {% else %}
+                No GPS ping recorded yet.
+              {% endif %}
+            </div>
+          </div>
+          <button type="button" class="w-btn w-btn-sm" onclick="shareLiveLocation()">Update My GPS</button>
+        </div>
+      </section>
+
+      <h3 class="w-section-title">Patient Addresses, Phone &amp; GPS Pins ({{ cases|length }})</h3>
+      {% for c in cases %}
+      <div class="w-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong>{{ c.full_name }}</strong>
+          <span class="w-muted mono">{{ c.registration_id }}</span>
+        </div>
+        <div class="w-meta" style="flex-direction:column;gap:0.25rem;">
+          <div><strong>Address:</strong> {{ c.address }}</div>
+          <div><strong>Phone:</strong> <a class="w-link" href="tel:{{ c.phone }}">{{ c.phone }}</a></div>
+          <div>
+            <strong>GPS Pin:</strong>
+            {% if c.latitude and c.longitude %}
+              <span class="mono" id="pin-{{ c.id }}">{{ c.latitude }}, {{ c.longitude }}</span>
+              · <a class="w-link" href="https://maps.google.com/?q={{ c.latitude }},{{ c.longitude }}" target="_blank" rel="noopener">Open Map</a>
+            {% else %}
+              <span class="w-muted" id="pin-{{ c.id }}">Not pinned yet</span>
+            {% endif %}
+            · <button type="button" class="w-btn w-btn-sm" style="padding:0.15rem 0.45rem;font-size:0.74rem;" onclick="pinPatientLocation({{ c.id }})">Pin Here</button>
+          </div>
+        </div>
+      </div>
+      {% else %}
+        <div class="w-card w-muted">No patient locations found.</div>
+      {% endfor %}
+
+    {% else %}
+      <h3 class="w-section-title">
+        {{ 'Overdue & Escalated Follow-Ups' if tab == 'overdue' else 'Assigned On-Track Cases' }} ({{ cases|length }})
+      </h3>
+
+      {% for c in cases %}
+      <div class="w-card">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem;">
+          <div>
+            <strong style="font-size:1.05rem;">{{ c.full_name }}</strong>
+            <div class="w-muted mono">{{ c.registration_id }}{% if c.abha_number %} · ABHA {{ c.abha_number }}{% endif %}</div>
+          </div>
+          <span class="w-badge w-badge-{{ c.case_status }}">{{ c.case_status|upper }}</span>
+        </div>
+
+        <div class="w-meta" style="flex-direction:column;gap:0.25rem;">
+          <div><strong>Address:</strong> {{ c.address }}</div>
+          <div>
+            <strong>Phone:</strong> <a class="w-link" href="tel:{{ c.phone }}">{{ c.phone }}</a>
+            · <strong>Due:</strong> {{ c.latest_next_checkup_date or 'Not scheduled' }}
+          </div>
+          {% if c.overdue_since %}
+            <div style="color:#b42318;"><strong>Overdue:</strong> {{ c.days_overdue }}d (since {{ c.overdue_since }})</div>
+          {% endif %}
+        </div>
+
+        <details style="margin-top:0.6rem;">
+          <summary class="w-link" style="cursor:pointer;">+ Log Follow-Up Visit / Call</summary>
+          <form method="post" action="{{ url_for('add_followup', patient_id=c.id) }}" onsubmit="attachVisitCoords(this)" style="margin-top:0.65rem;">
+            <input type="hidden" name="source" value="worker">
+            <input type="hidden" name="followup_date" value="{{ today_iso }}">
+            <input type="hidden" name="visit_lat" value="">
+            <input type="hidden" name="visit_lng" value="">
+            <label class="w-label">Outcome</label>
+            <select name="outcome" class="w-input">
+              <option value="contacted">Contacted by Phone</option>
+              <option value="visited">Home Visit Completed</option>
+              <option value="rescheduled">Checkup Rescheduled</option>
+              <option value="unreachable">Unreachable</option>
+              <option value="resolved">Accompanied / Resolved</option>
+            </select>
+            <label class="w-label">Remarks</label>
+            <input name="remarks" class="w-input" placeholder="Short visit or call note">
+            <label class="w-muted" style="display:flex;align-items:center;gap:0.4rem;margin-bottom:0.6rem;">
+              <input type="checkbox" name="update_patient_pin" value="1" style="width:auto;margin:0;">
+              Also update patient's home GPS pin from current location
+            </label>
+            <button class="w-btn" type="submit" style="width:100%;">Save Follow-Up</button>
+          </form>
+        </details>
+
+        <div style="margin-top:0.55rem;">
+          <a class="w-link" href="{{ url_for('patient_detail', patient_id=c.id) }}">View Full Checkup History →</a>
+        </div>
+      </div>
+      {% else %}
+        <div class="w-card w-muted">No matching cases in this tab.</div>
+      {% endfor %}
+    {% endif %}
+  </main>
+
+  <nav class="w-bottom-nav">
+    <a class="{% if tab == 'assigned' %}active{% endif %}"
+       href="{{ url_for('worker_app', tab='assigned', worker_id=selected_worker_id) }}">Assigned</a>
+    <a class="{% if tab == 'overdue' %}active{% endif %}"
+       href="{{ url_for('worker_app', tab='overdue', worker_id=selected_worker_id) }}">Overdue</a>
+    <a class="{% if tab == 'locations' %}active{% endif %}"
+       href="{{ url_for('worker_app', tab='locations', worker_id=selected_worker_id) }}">Locations</a>
+    <a class="{% if tab == 'alerts' %}active{% endif %}"
+       href="{{ url_for('worker_app', tab='alerts', worker_id=selected_worker_id) }}">Alerts ({{ alerts|length }})</a>
+  </nav>
+
+  <script>
+    let cachedCoords = null;
+    const workerIdParam = {{ selected_worker_id }};
+
+    function getCoords(callback) {
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            cachedCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+            callback(cachedCoords, 'device');
+          },
+          () => {
+            cachedCoords = { lat: 17.3850, lng: 78.4867 };
+            callback(cachedCoords, 'demo-fallback');
+          },
+          { enableHighAccuracy: true, timeout: 4000 }
+        );
+      } else {
+        cachedCoords = { lat: 17.3850, lng: 78.4867 };
+        callback(cachedCoords, 'demo-fallback');
+      }
+    }
+
+    async function postLocation(lat, lng, patientId) {
+      const resp = await fetch('/api/worker/location', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          latitude: lat,
+          longitude: lng,
+          worker_id: workerIdParam,
+          patient_id: patientId || ''
+        })
+      });
+      return resp.json();
+    }
+
+    function shareLiveLocation() {
+      const status = document.getElementById('workerLocStatus');
+      status.textContent = 'Capturing GPS coordinates...';
+      getCoords(async (coords, source) => {
+        const res = await postLocation(coords.lat, coords.lng, null);
+        if (res.status === 'ok') {
+          status.innerHTML = 'Live GPS updated (' + source + '): <span class="mono">' +
+            res.latitude + ', ' + res.longitude + '</span> (' + res.updated_at + ')';
+        } else {
+          status.textContent = res.message || 'Could not update GPS.';
+        }
+      });
+    }
+
+    function pinPatientLocation(patientId) {
+      const el = document.getElementById('pin-' + patientId);
+      el.textContent = 'Updating...';
+      getCoords(async (coords) => {
+        const res = await postLocation(coords.lat, coords.lng, patientId);
+        if (res.status === 'ok') {
+          el.textContent = res.latitude + ', ' + res.longitude;
+        }
+      });
+    }
+
+    function attachVisitCoords(form) {
+      if (cachedCoords) {
+        form.visit_lat.value = cachedCoords.lat;
+        form.visit_lng.value = cachedCoords.lng;
+      }
+    }
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>

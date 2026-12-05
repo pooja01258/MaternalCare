@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Synthetic Data Analysis — MaternalCare{% endblock %}
+{% block content %}
+<div class="card">
+  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;align-items:center;">
+    <div>
+      <h2 style="margin-bottom:0.2rem;">Synthetic MaternalCare Data Analysis</h2>
+      <p class="muted" style="margin:0;">Computed live from SQLite synthetic records ({{ data.storage.file_kb }} KB compact DB).</p>
+    </div>
+    <div style="display:flex;gap:0.5rem;">
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('api_analytics') }}">View JSON API</a>
+      <form method="post" action="{{ url_for('system_reseed') }}">
+        <button class="btn btn-teal btn-sm" type="submit">Regenerate Synthetic Dataset</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="grid grid-4">
+  <div class="card">
+    <div class="kpi-label">Total Synthetic Patients</div>
+    <div class="kpi-value">{{ data.summary.total_patients }}</div>
+    <div class="muted">Avg {{ data.summary.avg_checkups_per_patient }} checkups/patient</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Overdue + Escalated Rate</div>
+    <div class="kpi-value" style="color:var(--warn);">{{ data.summary.overdue_pct }}%</div>
+    <div class="muted">{{ data.summary.overdue_total }} open follow-up cases</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">High BP Risk (&ge;140/90)</div>
+    <div class="kpi-value" style="color:var(--danger);">{{ data.clinical.high_bp_count }}</div>
+    <div class="muted">Avg systolic: {{ data.clinical.avg_bp_systolic or '—' }} mmHg</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Low Hemoglobin (&lt;10 g/dL)</div>
+    <div class="kpi-value" style="color:var(--warn);">{{ data.clinical.low_hb_count }}</div>
+    <div class="muted">Avg Hb: {{ data.clinical.avg_hb or '—' }} g/dL ({{ data.clinical.dual_risk_count }} dual-risk)</div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Key Analytical Findings</h3>
+  <ul style="margin:0;padding-left:1.2rem;">
+    {% for item in data.insights %}
+      <li>{{ item }}</li>
+    {% else %}
+      <li class="muted">No insights yet.</li>
+    {% endfor %}
+  </ul>
+</div>
+
+<div class="grid grid-2">
+  <section class="card">
+    <h3>Hospital Performance &amp; Overdue Load</h3>
+    {% for h in data.hospital_breakdown %}
+    <div class="bar-row">
+      <div class="bar-label">
+        <span><strong>{{ h.name }}</strong> ({{ h.total_patients }} patients)</span>
+        <span>{{ h.overdue_count }} overdue · {{ h.escalated_count }} escalated ({{ h.overdue_pct }}%)</span>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:{{ [h.overdue_pct, 100]|min }}%;background:{% if h.overdue_pct >= 50 %}var(--danger){% else %}var(--primary){% endif %};"></div>
+      </div>
+    </div>
+    {% endfor %}
+  </section>
+
+  <section class="card">
+    <h3>ASHA Follow-Up Outcomes</h3>
+    {% set total_f = data.summary.total_followups or 1 %}
+    {% for f in data.followup_outcomes %}
+    <div class="bar-row">
+      <div class="bar-label">
+        <span><strong>{{ f.outcome|upper }}</strong></span>
+        <span>{{ f.cnt }} ({{ ((f.cnt / total_f) * 100)|round(1) }}%)</span>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:{{ ((f.cnt / total_f) * 100)|round(1) }}%;background:var(--teal);"></div>
+      </div>
+    </div>
+    {% endfor %}
+  </section>
+</div>
+
+<div class="card table-wrap">
+  <h3>Top High-Risk Cases Flagged</h3>
+  <table>
+    <thead><tr><th>Patient</th><th>Status</th><th>Risk Flags</th></tr></thead>
+    <tbody>
+      {% for p in data.clinical.high_risk_patients[:10] %}
+      <tr>
+        <td>
+          <a href="{{ url_for('patient_detail', patient_id=p.id) }}"><strong>{{ p.full_name }}</strong></a>
+          <div class="muted mono">{{ p.registration_id }}</div>
+        </td>
+        <td><span class="badge badge-{{ p.case_status }}">{{ p.case_status|upper }}</span></td>
+        <td>
+          {% for fl in p.flags %}
+            <span class="badge badge-overdue">{{ fl }}</span>
+          {% endfor %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}Authority Dashboard — MaternalCare{% endblock %}
+{% block content %}
+<div class="grid grid-4">
+  <div class="card">
+    <div class="kpi-label">Escalated (14+ Days)</div>
+    <div class="kpi-value" style="color:var(--danger);">{{ escalated_cases|length }}</div>
+    <div class="muted">Requires supervisor intervention</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Active Overdue (&lt;14 Days)</div>
+    <div class="kpi-value" style="color:var(--warn);">{{ overdue_cases|length }}</div>
+    <div class="muted">In ASHA follow-up window</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Staff Nurses Active</div>
+    <div class="kpi-value">{{ analytics.staff_breakdown|length }}</div>
+    <div class="muted">{{ analytics.summary.total_checkups }} total checkups</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">ASHA Workers Tracked</div>
+    <div class="kpi-value" style="color:var(--teal);">{{ analytics.worker_breakdown|length }}</div>
+    <div class="muted">{{ analytics.summary.total_followups }} follow-up actions</div>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <section class="card table-wrap">
+    <h3>Staff Nurse Data &amp; Facility Activity</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Staff Nurse</th>
+          <th>Hospital</th>
+          <th>Checkups Recorded</th>
+          <th>Resolved Overdue</th>
+          <th>Facility Load</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in analytics.staff_breakdown %}
+        <tr>
+          <td>
+            <strong>{{ s.full_name }}</strong>
+            <div class="muted">Ph: {{ s.phone or '—' }} (<span class="mono">{{ s.username }}</span>)</div>
+          </td>
+          <td>{{ s.hospital_name or '—' }}</td>
+          <td><strong>{{ s.checkups_recorded }}</strong></td>
+          <td>{{ s.resolved_cases }}</td>
+          <td>{{ s.hospital_patients }} patients ({{ s.hospital_overdue }} overdue)</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card table-wrap">
+    <h3>ASHA Worker Data &amp; GPS Location</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>ASHA Worker</th>
+          <th>Assigned / Overdue</th>
+          <th>Follow-ups</th>
+          <th>Last GPS Location</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for w in analytics.worker_breakdown %}
+        <tr>
+          <td>
+            <strong>{{ w.full_name }}</strong>
+            <div class="muted">{{ w.hospital_name or '—' }} · Ph: {{ w.phone or '—' }}</div>
+          </td>
+          <td>
+            {{ w.assigned_cases }} assigned
+            <div class="muted">{{ w.open_overdue or 0 }} overdue · {{ w.escalated_cases or 0 }} escalated</div>
+          </td>
+          <td>
+            <strong>{{ w.followup_actions }}</strong>
+            {% if w.unread_alerts %}
+              <div class="muted">{{ w.unread_alerts }} unread alert(s)</div>
+            {% endif %}
+          </td>
+          <td>
+            {% if w.last_lat and w.last_lng %}
+              <span class="mono">{{ w.last_lat }}, {{ w.last_lng }}</span>
+              <div class="muted">{{ w.location_updated_at }}</div>
+            {% else %}
+              <span class="muted">No GPS ping</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<div class="card table-wrap">
+  <h3>Authority Notifications &amp; 14-Day Escalated Cases</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Reg ID / ABHA</th>
+        <th>Patient &amp; Address</th>
+        <th>Hospital / ASHA</th>
+        <th>Overdue &amp; Alert</th>
+        <th>Latest Follow-Up</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in escalated_cases %}
+      <tr>
+        <td class="mono">
+          <strong>{{ c.registration_id }}</strong>
+          {% if c.abha_number %}<div class="muted">{{ c.abha_number }}</div>{% endif %}
+        </td>
+        <td>
+          <strong>{{ c.full_name }}</strong> ({{ c.phone }})
+          <div class="muted">{{ c.address }}</div>
+        </td>
+        <td>
+          {{ c.hospital_name }}
+          <div class="muted">ASHA: {{ c.worker_name or 'Unassigned' }}</div>
+        </td>
+        <td>
+          <span class="badge badge-escalated">{{ c.days_overdue }} days overdue</span>
+          <div class="muted">Since {{ c.overdue_since }}</div>
+          {% if c.alert %}
+            <div class="muted">{{ 'Read' if c.alert.is_read else 'Unread alert' }}</div>
+          {% endif %}
+        </td>
+        <td class="muted">{{ c.latest_followup or 'None' }}</td>
+        <td>
+          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+            <a class="btn btn-sm" href="{{ url_for('patient_detail', patient_id=c.id) }}">Inspect</a>
+            {% if c.alert and not c.alert.is_read %}
+            <form method="post" action="{{ url_for('mark_alert_read', alert_id=c.alert.id) }}">
+              <button class="btn btn-secondary btn-sm" type="submit">Mark Read</button>
+            </form>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="muted">No 14-day escalated notifications or cases right now.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card table-wrap">
+  <h3>Recent Audit Trail</h3>
+  <table>
+    <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Details</th></tr></thead>
+    <tbody>
+      {% for a in audits %}
+      <tr>
+        <td class="mono muted">{{ a.created_at }}</td>
+        <td>{{ a.actor_name or 'System' }}</td>
+        <td><span class="mono">{{ a.action }}</span></td>
+        <td class="muted">{{ a.details }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

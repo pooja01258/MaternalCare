@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Follow-Up Dashboard — MaternalCare{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Overdue &amp; Follow-Up Dashboard</h2>
+  <p class="muted">
+    Cases are marked <strong>OVERDUE</strong> when the latest checkup's due date passes without a newer checkup.
+    If unresolved for <strong>14 days</strong> from <span class="mono">overdue_since</span>, they escalate to the Government Authority.
+  </p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Patient</th>
+          <th>Hospital / Worker</th>
+          <th>Last Checkup</th>
+          <th>Next Due Date</th>
+          <th>Overdue Clock</th>
+          <th>Latest Follow-Up</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in overdue_cases %}
+        <tr>
+          <td>
+            <strong>{{ c.full_name }}</strong>
+            <div class="muted mono">{{ c.registration_id }}</div>
+            {% if c.abha_number %}<div class="muted mono">ABHA: {{ c.abha_number }}</div>{% endif %}
+          </td>
+          <td>
+            {{ c.hospital_name }}
+            <div class="muted">ASHA: {{ c.worker_name or 'Unassigned' }}</div>
+          </td>
+          <td>{{ c.latest_checkup_date or '—' }}</td>
+          <td><strong>{{ c.latest_next_checkup_date or 'Not scheduled' }}</strong></td>
+          <td>
+            <span class="badge badge-{{ c.case_status }}">{{ c.case_status|upper }}</span>
+            <div class="muted">{{ c.days_overdue }}d since {{ c.overdue_since }}</div>
+          </td>
+          <td class="muted">{{ c.latest_followup or 'No follow-up logged' }}</td>
+          <td><a class="btn btn-sm" href="{{ url_for('patient_detail', patient_id=c.id) }}">Open</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="muted">No overdue or escalated cases.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h3>In-App Notifications</h3>
+  {% for a in alerts %}
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;padding:0.5rem 0;border-bottom:1px solid var(--border);">
+    <div>
+      <span class="badge {% if a.alert_type == 'escalation_14d' %}badge-escalated{% else %}badge-overdue{% endif %}">
+        {{ a.target_role|upper }} · {{ '14D ESCALATION' if a.alert_type == 'escalation_14d' else 'FIRST ALERT' }}
+      </span>
+      <span style="margin-left:0.4rem;">{{ a.message }}</span>
+    </div>
+    <div style="display:flex;gap:0.4rem;">
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('patient_detail', patient_id=a.patient_id) }}">Case</a>
+      {% if not a.is_read %}
+      <form method="post" action="{{ url_for('mark_alert_read', alert_id=a.id) }}">
+        <button class="btn btn-sm" type="submit">Mark Read</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+  {% else %}
+  <p class="muted">No alerts recorded.</p>
+  {% endfor %}
+</div>
+{% endblock %}

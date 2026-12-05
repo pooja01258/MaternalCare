@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Checkup History — MaternalCare{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Clinic Checkup History</h2>
+  <p class="muted">Recent antenatal checkup entries across registered pregnancies.</p>
+  <form method="get" class="search-row">
+    <input name="q" value="{{ q }}" placeholder="Filter by Patient Name, Registration ID, or ABHA Number">
+    <button class="btn" type="submit">Filter History</button>
+  </form>
+</div>
+
+<div class="card table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Checkup Date</th>
+        <th>Patient &amp; Reg ID</th>
+        <th>BP</th>
+        <th>Weight</th>
+        <th>Hb</th>
+        <th>Next Due Date</th>
+        <th>Notes</th>
+        <th>Recorded By</th>
+        <th>Record</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in records %}
+      <tr>
+        <td><strong>{{ r.checkup_date }}</strong></td>
+        <td>
+          <strong>{{ r.full_name }}</strong>
+          <div class="muted mono">{{ r.registration_id }}</div>
+        </td>
+        <td>
+          {% if r.bp_systolic and r.bp_diastolic %}
+            {{ r.bp_systolic }}/{{ r.bp_diastolic }}
+            {% if r.bp_systolic >= 140 or r.bp_diastolic >= 90 %}
+              <span class="badge badge-escalated">High</span>
+            {% endif %}
+          {% else %}—{% endif %}
+        </td>
+        <td>{{ r.weight_kg ~ ' kg' if r.weight_kg else '—' }}</td>
+        <td>
+          {% if r.hb_level %}
+            {{ r.hb_level }} g/dL
+            {% if r.hb_level < 10.0 %}<span class="badge badge-overdue">Low</span>{% endif %}
+          {% else %}—{% endif %}
+        </td>
+        <td><strong>{{ r.next_checkup_date or 'Not scheduled' }}</strong></td>
+        <td>{{ r.notes or '—' }}</td>
+        <td class="muted">{{ r.recorded_by_name or 'Staff' }}</td>
+        <td><a class="btn btn-sm" href="{{ url_for('patient_detail', patient_id=r.patient_id) }}">Patient</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="9" class="muted">No checkup history records found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

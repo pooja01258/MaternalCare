@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Upcoming Due Dates — MaternalCare{% endblock %}
+{% block content %}
+<div class="card">
+  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;align-items:center;">
+    <div>
+      <h2 style="margin-bottom:0.2rem;">Upcoming Checkup Due Dates</h2>
+      <p class="muted" style="margin:0;">Scheduled antenatal appointments sorted soonest first.</p>
+    </div>
+    <div class="chip-list" style="margin-top:0;">
+      <a class="chip" href="{{ url_for('upcoming_due_dates', window='7') }}" {% if window=='7' %}style="background:#e9f0ff;font-weight:700;"{% endif %}>Next 7 Days</a>
+      <a class="chip" href="{{ url_for('upcoming_due_dates', window='14') }}" {% if window=='14' %}style="background:#e9f0ff;font-weight:700;"{% endif %}>Next 14 Days</a>
+      <a class="chip" href="{{ url_for('upcoming_due_dates', window='30') }}" {% if window=='30' %}style="background:#e9f0ff;font-weight:700;"{% endif %}>Next 30 Days</a>
+      <a class="chip" href="{{ url_for('upcoming_due_dates', window='all_future') }}" {% if window=='all_future' %}style="background:#e9f0ff;font-weight:700;"{% endif %}>All Future</a>
+      <a class="chip" href="{{ url_for('upcoming_due_dates', window='all') }}" {% if window=='all' %}style="background:#e9f0ff;font-weight:700;"{% endif %}>Include Overdue</a>
+    </div>
+  </div>
+</div>
+
+<div class="card table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Next Due Date</th>
+        <th>Countdown</th>
+        <th>Patient &amp; Reg ID</th>
+        <th>Phone &amp; Hospital</th>
+        <th>Assigned ASHA</th>
+        <th>Last Checkup</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in upcoming %}
+      <tr>
+        <td><strong>{{ c.latest_next_checkup_date }}</strong></td>
+        <td>
+          {% if c.days_until_due < 0 %}
+            <span class="badge badge-escalated">{{ -c.days_until_due }}d overdue</span>
+          {% elif c.days_until_due == 0 %}
+            <span class="badge badge-overdue">DUE TODAY</span>
+          {% elif c.days_until_due <= 3 %}
+            <span class="badge badge-overdue">In {{ c.days_until_due }}d</span>
+          {% else %}
+            <span class="badge badge-active">In {{ c.days_until_due }}d</span>
+          {% endif %}
+        </td>
+        <td>
+          <strong>{{ c.full_name }}</strong>
+          <div class="muted mono">{{ c.registration_id }}{% if c.abha_number %} · {{ c.abha_number }}{% endif %}</div>
+        </td>
+        <td>
+          {{ c.phone }}
+          <div class="muted">{{ c.hospital_name }}</div>
+        </td>
+        <td>{{ c.worker_name or 'Unassigned' }}</td>
+        <td>{{ c.latest_checkup_date or '—' }}</td>
+        <td><a class="btn btn-sm" href="{{ url_for('patient_detail', patient_id=c.id) }}">Record Checkup</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="muted">No scheduled due dates in this window.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

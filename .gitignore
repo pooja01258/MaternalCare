@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.db
+*.db-wal
+*.db-shm
+android_worker_app/.gradle/
+android_worker_app/app/build/
+android_worker_app/build/

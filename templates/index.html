@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Staff Nurse Portal — MaternalCare{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Quick Record Lookup (Registration ID or Simulated ABHA Number)</h2>
+  <form method="get" action="{{ url_for('index') }}" class="search-row">
+    <input name="q" value="{{ q }}" placeholder="Enter Registration ID (e.g. MC-2026-0001) or 14-digit ABHA (XX-XXXX-XXXX-XXXX)">
+    <button class="btn" type="submit">Find Record</button>
+    {% if current_user.role == 'staff' %}
+      <a class="btn btn-teal" href="{{ url_for('register_patient') }}">+ Register Patient</a>
+    {% endif %}
+  </form>
+
+  {% if q %}
+    {% if search_result %}
+      <div style="margin-top:1rem;padding:0.9rem;border:1px solid var(--border);border-radius:8px;background:#f9fbff;">
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
+          <div>
+            <strong>{{ search_result.full_name }}</strong>
+            <span class="mono">({{ search_result.registration_id }})</span>
+            {% if search_result.abha_number %}
+              · ABHA: <span class="mono">{{ search_result.abha_number }}</span>
+            {% endif %}
+          </div>
+          <span class="badge badge-{{ search_result.case_status }}">{{ search_result.case_status|upper }}</span>
+        </div>
+        <p class="muted" style="margin:0.4rem 0;">
+          Hospital: {{ search_result.hospital_name }} · ASHA: {{ search_result.worker_name or 'Unassigned' }}
+          {% if search_result.latest_checkup %}
+            · Last Checkup: {{ search_result.latest_checkup.checkup_date }}
+            · Next Due: <strong>{{ search_result.latest_checkup.next_checkup_date or 'Not scheduled' }}</strong>
+          {% endif %}
+        </p>
+        <a class="btn btn-sm" href="{{ url_for('patient_detail', patient_id=search_result.id) }}">Open Full Checkup History</a>
+      </div>
+    {% elif abha_lookup_result and abha_lookup_result.status == 'mock_abha_found' %}
+      <div class="flash flash-info" style="margin-top:0.9rem;">
+        Mock ABHA profile found for <strong>{{ abha_lookup_result.profile.full_name }}</strong>
+        (<span class="mono">{{ abha_lookup_result.abha_number }}</span>), not yet registered in MaternalCare.
+        {% if current_user.role == 'staff' %}
+          <a href="{{ url_for('register_patient', abha=abha_lookup_result.abha_number) }}">Register with ABHA autofill →</a>
+        {% endif %}
+      </div>
+    {% else %}
+      <div class="flash flash-error" style="margin-top:0.9rem;">No matching pregnancy record or mock ABHA profile found for "{{ q }}".</div>
+    {% endif %}
+  {% endif %}
+</div>
+
+<div class="grid grid-4">
+  <div class="card">
+    <div class="kpi-label">Tracked Pregnancies</div>
+    <div class="kpi-value">{{ stats.total_patients }}</div>
+    <div class="muted">{{ stats.total_checkups }} checkups recorded</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">On-Track Active</div>
+    <div class="kpi-value" style="color:var(--success);">{{ stats.status_counts.active }}</div>
+    <div class="muted">{{ stats.resolved_history_count }} past overdue resolved</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Overdue (&lt;14 days)</div>
+    <div class="kpi-value" style="color:var(--warn);">{{ stats.status_counts.overdue }}</div>
+    <div class="muted">See Follow-up Dashboard</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Escalated (14+ days)</div>
+    <div class="kpi-value" style="color:var(--danger);">{{ stats.status_counts.escalated }}</div>
+    <div class="muted">Flagged for authority review</div>
+  </div>
+</div>
+
+<div class="grid grid-4">
+  <a class="card" href="{{ url_for('register_patient') }}" style="text-decoration:none;color:inherit;">
+    <h3>Register a Patient</h3>
+    <p class="muted" style="margin:0;">Create a pregnancy record with project ID or simulated ABHA autofill.</p>
+  </a>
+  <a class="card" href="{{ url_for('patients_list') }}" style="text-decoration:none;color:inherit;">
+    <h3>Patient Details</h3>
+    <p class="muted" style="margin:0;">Browse all patients, view details, and record antenatal checkups.</p>
+  </a>
+  <a class="card" href="{{ url_for('upcoming_due_dates') }}" style="text-decoration:none;color:inherit;">
+    <h3>Upcoming Due Dates</h3>
+    <p class="muted" style="margin:0;">View scheduled appointments sorted by soonest due date.</p>
+  </a>
+  <a class="card" href="{{ url_for('checkup_history_log') }}" style="text-decoration:none;color:inherit;">
+    <h3>Checkup History</h3>
+    <p class="muted" style="margin:0;">Review recent antenatal checkups, vitals, and clinical notes.</p>
+  </a>
+</div>
+{% endblock %}

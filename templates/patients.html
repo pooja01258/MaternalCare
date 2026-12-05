@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Patients Directory — MaternalCare{% endblock %}
+{% block content %}
+<div class="card">
+  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;align-items:center;margin-bottom:0.85rem;">
+    <h2 style="margin:0;">Pregnancy Records</h2>
+    {% if current_user.role == 'staff' %}
+      <a class="btn btn-teal" href="{{ url_for('register_patient') }}">+ Register Pregnancy</a>
+    {% endif %}
+  </div>
+  <form method="get" class="search-row">
+    <input name="q" value="{{ q }}" placeholder="Search by Registration ID, ABHA Number, Name, or Phone">
+    <select name="status" style="width:auto;min-width:170px;margin-bottom:0;">
+      <option value="">All Statuses</option>
+      <option value="active" {% if status_filter=='active' %}selected{% endif %}>Active / On-Track</option>
+      <option value="overdue" {% if status_filter=='overdue' %}selected{% endif %}>Overdue (&lt;14d)</option>
+      <option value="escalated" {% if status_filter=='escalated' %}selected{% endif %}>Escalated (14+d)</option>
+      <option value="resolved" {% if status_filter=='resolved' %}selected{% endif %}>Resolved</option>
+    </select>
+    <button class="btn" type="submit">Filter</button>
+  </form>
+</div>
+
+<div class="card table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Reg ID / ABHA</th>
+        <th>Patient</th>
+        <th>Hospital &amp; ASHA</th>
+        <th>Last Checkup</th>
+        <th>Next Due Date</th>
+        <th>Status</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in patients %}
+      <tr>
+        <td class="mono">
+          <strong>{{ p.registration_id }}</strong>
+          {% if p.abha_number %}<div class="muted">ABHA: {{ p.abha_number }}</div>{% endif %}
+        </td>
+        <td>
+          <strong>{{ p.full_name }}</strong> ({{ p.age }}y)
+          <div class="muted">{{ p.phone }}</div>
+        </td>
+        <td>
+          {{ p.hospital_name }}
+          <div class="muted">ASHA: {{ p.worker_name or 'Unassigned' }}</div>
+        </td>
+        <td>{{ p.latest_checkup_date or 'None' }}</td>
+        <td><strong>{{ p.latest_next_checkup_date or 'Not scheduled' }}</strong></td>
+        <td>
+          <span class="badge badge-{{ p.case_status }}">{{ p.case_status|upper }}</span>
+          {% if p.overdue_since %}
+            <div class="muted">Since {{ p.overdue_since }} ({{ p.days_overdue }}d)</div>
+          {% endif %}
+        </td>
+        <td><a class="btn btn-sm" href="{{ url_for('patient_detail', patient_id=p.id) }}">Open</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="muted">No patient records match your filter.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

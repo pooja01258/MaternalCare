@@ -1,0 +1,39 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.maternalcare.worker'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.maternalcare.worker"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0-prototype"
+        // Default uses 127.0.0.1:5000 (works directly over USB via `adb reverse tcp:5000 tcp:5000`);
+        // tap the gear icon in the app to switch to a laptop LAN IP if running wirelessly.
+        buildConfigField "String", "WORKER_APP_URL", "\"http://127.0.0.1:5000/worker\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Sign In — MaternalCare{% endblock %}
+{% block content %}
+<div class="grid grid-2">
+  <section class="card">
+    <h2>Staff, ASHA &amp; Authority Sign In</h2>
+    <p class="muted">
+      Use a demo account below or enter credentials (demo password: <span class="mono">demo123</span>).
+    </p>
+    <form method="post">
+      <input type="hidden" name="next" value="{{ request.args.get('next', '') }}">
+      <label for="username">Username</label>
+      <input id="username" name="username" placeholder="e.g. staff_charminar" required>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" placeholder="demo123" required>
+      <button class="btn" type="submit">Sign In</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Quick Role Switch (Hackathon Demo)</h2>
+    <p class="muted">Select a persona to open either the Hospital Website, ASHA Worker Mobile PWA, or Authority View.</p>
+    <div style="display:flex;flex-direction:column;gap:0.55rem;">
+      {% for u in demo_users %}
+      <form method="post" style="display:flex;justify-content:space-between;align-items:center;border:1px solid var(--border);padding:0.6rem 0.8rem;border-radius:8px;">
+        <input type="hidden" name="quick_user_id" value="{{ u.id }}">
+        <input type="hidden" name="next" value="{{ request.args.get('next', '') }}">
+        <div>
+          <strong>{{ u.full_name }}</strong>
+          <div class="muted">
+            <span class="role-tag">{{ u.role }}</span>
+            {{ u.hospital_name or 'District / State Level' }} (<span class="mono">{{ u.username }}</span>)
+          </div>
+        </div>
+        <button class="btn btn-sm {% if u.role == 'asha' %}btn-teal{% endif %}" type="submit">
+          Enter as {{ u.role|upper }}
+        </button>
+      </form>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

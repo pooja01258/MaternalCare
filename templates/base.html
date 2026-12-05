@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}MaternalCare Prototype{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+  <div class="proto-banner">
+    MaternalCare Hackathon Prototype — Fictional synthetic data only; not a live clinical service.
+    In-app alerts &amp; simulated ABHA lookup only (no live ABDM / SMS integration).
+  </div>
+
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('index') if current_user and current_user.role != 'asha' else url_for('worker_app') }}">
+      <span>MaternalCare</span>
+    </a>
+
+    {% if current_user %}
+    <nav class="nav-links">
+      {% if current_user.role == 'staff' %}
+        <a href="{{ url_for('index') }}">Home</a>
+        <a href="{{ url_for('register_patient') }}">Register Patient</a>
+        <a href="{{ url_for('patients_list') }}">Patient Details</a>
+        <a href="{{ url_for('upcoming_due_dates') }}">Upcoming Due Dates</a>
+        <a href="{{ url_for('checkup_history_log') }}">History</a>
+        <a href="{{ url_for('dashboard') }}">Follow-up Dashboard</a>
+        <a href="{{ url_for('abha_portal') }}">ABHA Lookup</a>
+        <a href="{{ url_for('analytics_view') }}">Data Analysis</a>
+        <a href="{{ url_for('system_status') }}">SQLite &amp; Rate Limit</a>
+        <a href="{{ url_for('worker_app') }}">Worker App</a>
+      {% elif current_user.role == 'authority' %}
+        <a href="{{ url_for('authority_dashboard') }}">Authority</a>
+        <a href="{{ url_for('patients_list') }}">Patient Details</a>
+        <a href="{{ url_for('analytics_view') }}">Data Analysis</a>
+        <a href="{{ url_for('abha_portal') }}">ABHA Lookup</a>
+        <a href="{{ url_for('system_status') }}">SQLite &amp; Rate Limit</a>
+      {% else %}
+        <a href="{{ url_for('worker_app') }}">Worker Mobile App</a>
+        <a href="{{ url_for('abha_portal') }}">ABHA Lookup</a>
+        <a href="{{ url_for('patients_list') }}">My Cases</a>
+      {% endif %}
+    </nav>
+
+    <div class="user-pill">
+      <span class="role-tag">{{ current_user.role }}</span>
+      <span>{{ current_user.full_name }}</span>
+      {% if unread_alert_count %}
+        <span class="badge badge-escalated">{{ unread_alert_count }} alert(s)</span>
+      {% endif %}
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('logout') }}">Switch / Logout</a>
+    </div>
+    {% endif %}
+  </header>
+
+  <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}
+        <div class="flash flash-{{ cat }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
