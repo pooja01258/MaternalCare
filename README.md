@@ -32,3 +32,5 @@ Demo password for all seeded accounts is `demo123`, or use the one-click role sw
 ```powershell
 python -m unittest discover -s tests -v
 ```
+#### the link below provided is the acess to app
+t https://pooja01258.github.io/MaternalCare/
