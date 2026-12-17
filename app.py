@@ -43,6 +43,7 @@ from database import (
 )
 from rate_limiter import RateLimitRule, SlidingWindowRateLimiter, rate_limit
 from seed_data import seed_synthetic_data
+from hindsight_agent import GLOBAL_BANK_ID, agent as hindsight_agent
 
 
 def create_app(db_path: str | None = None, seed_if_empty: bool = True) -> Flask:
@@ -497,6 +498,14 @@ def create_app(db_path: str | None = None, seed_if_empty: bool = True) -> Flask:
                     verified=1,
                 )
 
+            hindsight_agent.retain(
+                conn_obj,
+                f"patient:{reg_id}",
+                f"Registered pregnancy record for {full_name} ({reg_id}), age {age}, address {address}.",
+                memory_type="experience",
+                metadata={"source": "registration", "patient_id": patient_id},
+            )
+
             flash(f"Registered pregnancy record {reg_id}.", "success")
             return redirect(url_for("patient_detail", patient_id=patient_id))
 
@@ -567,13 +576,21 @@ def create_app(db_path: str | None = None, seed_if_empty: bool = True) -> Flask:
         if patient["overdue_since"]:
             days_overdue = (date.today() - date.fromisoformat(patient["overdue_since"])).days
 
+        patient_dict = dict(patient)
+        checkup_dicts = [dict(c) for c in checkups]
+        followup_dicts = [dict(f) for f in followups]
+        hindsight_brief = hindsight_agent.get_patient_brief(
+            conn_obj, patient_dict, checkup_dicts, followup_dicts
+        )
+
         return render_template(
             "patient_detail.html",
-            patient=dict(patient),
+            patient=patient_dict,
             latest_checkup=dict(latest_checkup) if latest_checkup else None,
-            checkups=[dict(c) for c in checkups],
-            followups=[dict(f) for f in followups],
+            checkups=checkup_dicts,
+            followups=followup_dicts,
             days_overdue=days_overdue,
+            hindsight_brief=hindsight_brief,
         )
 
     @app.route("/patient/<int:patient_id>/checkup", methods=["POST"])
@@ -581,7 +598,9 @@ def create_app(db_path: str | None = None, seed_if_empty: bool = True) -> Flask:
     @rate_limit(limiter, "write")
     def add_checkup(patient_id: int):
         conn_obj = db()
-        patient = conn_obj.execute("SELECT id FROM patients WHERE id = ?", (patient_id,)).fetchone()
+        patient = conn_obj.execute(
+            "SELECT id, registration_id, full_name FROM patients WHERE id = ?", (patient_id,)
+        ).fetchone()
         if not patient:
             abort(404)
 
@@ -620,6 +639,19 @@ def create_app(db_path: str | None = None, seed_if_empty: bool = True) -> Flask:
             recorded_by_id=g.user["id"],
             verified=verified,
         )
+        bp_str = f"BP {bp_sys}/{bp_dia}" if bp_sys and bp_dia else "BP not recorded"
+        hb_str = f", Hb {hb_level} g/dL" if hb_level else ""
+        hindsight_agent.retain(
+            conn_obj,
+            f"patient:{patient['registration_id']}",
+            (
+                f"Checkup on {checkup_date} for {patient['full_name']} ({patient['registration_id']}): "
+                f"{bp_str}{hb_str}, next due {next_checkup_date or 'not scheduled'}. "
+                f"{'Verified checkup.' if verified else 'Unverified.'} {notes}"
+            ).strip(),
+            memory_type="experience",
+            metadata={"source": "checkup", "verified": verified, "patient_id": patient_id},
+        )
         flash(
             f"Checkup saved. Next checkup due date: {next_checkup_date or 'Not scheduled'}.",
             "success",
@@ -632,7 +664,8 @@ def create_app(db_path: str | None = None, seed_if_empty: bool = True) -> Flask:
     def add_followup(patient_id: int):
         conn_obj = db()
         patient = conn_obj.execute(
-            "SELECT id, assigned_worker_id FROM patients WHERE id = ?", (patient_id,)
+            "SELECT id, registration_id, full_name, assigned_worker_id FROM patients WHERE id = ?",
+            (patient_id,),
         ).fetchone()
         if not patient:
             abort(404)
@@ -688,6 +721,16 @@ def create_app(db_path: str | None = None, seed_if_empty: bool = True) -> Flask:
             f"Follow-up outcome={outcome} on {followup_date}",
         )
         conn_obj.commit()
+        hindsight_agent.retain(
+            conn_obj,
+            f"patient:{patient['registration_id']}",
+            (
+                f"ASHA follow-up on {followup_date} for {patient['full_name']} ({patient['registration_id']}): "
+                f"outcome={outcome}. {remarks}"
+            ).strip(),
+            memory_type="experience",
+            metadata={"source": "followup", "outcome": outcome, "patient_id": patient_id},
+        )
         flash("Follow-up attempt recorded.", "success")
 
         if request.form.get("source") == "worker":
@@ -833,12 +876,15 @@ def create_app(db_path: str | None = None, seed_if_empty: bool = True) -> Flask:
         for c in escalated_cases:
             c["alert"] = alert_by_patient.get(c["id"])
 
+        authority_insight = hindsight_agent.get_authority_reflection(conn_obj, escalated_cases)
+
         return render_template(
             "authority.html",
             escalated_cases=escalated_cases,
             overdue_cases=overdue_cases,
             analytics=analytics_data,
             audits=audits,
+            authority_insight=authority_insight,
         )
 
     # ------------------------------------------------------------------
@@ -969,6 +1015,8 @@ def create_app(db_path: str | None = None, seed_if_empty: bool = True) -> Flask:
             params.extend([like, like, like])
 
         cases = _query_patients_with_latest("WHERE " + " AND ".join(clauses), tuple(params), limit=60)
+        for c in cases:
+            c["hindsight_brief"] = hindsight_agent.get_patient_brief(conn_obj, c)
         alerts = conn_obj.execute(
             """
             SELECT a.*, p.registration_id, p.full_name
@@ -1057,6 +1105,13 @@ def create_app(db_path: str | None = None, seed_if_empty: bool = True) -> Flask:
     def api_health():
         return jsonify({"status": "ok", "service": "MaternalCare Prototype"})
 
+    @app.route("/api/cron/overdue")
+    def api_cron_overdue():
+        """Daily Vercel Cron endpoint to refresh overdue & 14-day escalation statuses."""
+        conn_obj = db()
+        counts = refresh_overdue_statuses(conn_obj)
+        return jsonify({"status": "ok", "refreshed": counts})
+
     @app.route("/api/abha/lookup")
     @login_required
     @rate_limit(limiter, "abha")
@@ -1086,6 +1141,98 @@ def create_app(db_path: str | None = None, seed_if_empty: bool = True) -> Flask:
                 "rate_limiter": limiter.stats(),
             }
         )
+
+    # ------------------------------------------------------------------
+    # Hindsight AI Memory Agent Routes (Web + Worker Mobile)
+    # ------------------------------------------------------------------
+
+    @app.route("/agent", methods=["GET", "POST"])
+    @login_required
+    @rate_limit(limiter, "read")
+    def agent_console():
+        conn_obj = db()
+        patients_sample = conn_obj.execute(
+            "SELECT id, registration_id, full_name, case_status FROM patients ORDER BY id LIMIT 40"
+        ).fetchall()
+
+        selected_bank = request.values.get("bank_id", "").strip() or GLOBAL_BANK_ID
+        query_text = request.values.get("query", "").strip() or (
+            "What outreach strategies and clinical risks should we prioritize?"
+        )
+        reflection_result = None
+        retain_result = None
+
+        if request.method == "POST":
+            action = request.form.get("action", "reflect")
+            if action == "retain":
+                obs_text = request.form.get("content", "").strip()
+                mem_type = request.form.get("memory_type", "observation").strip()
+                if obs_text:
+                    retain_result = hindsight_agent.retain(
+                        conn_obj,
+                        selected_bank,
+                        obs_text,
+                        memory_type=mem_type,
+                        metadata={"source": "agent_console", "actor": g.user["username"]},
+                    )
+                    flash(f"Retained memory in {selected_bank} (interaction #{retain_result['interaction_count']}).", "success")
+                else:
+                    flash("Please enter an observation to retain.", "error")
+            reflection_result = hindsight_agent.reflect(conn_obj, selected_bank, query_text)
+        else:
+            reflection_result = hindsight_agent.reflect(conn_obj, selected_bank, query_text)
+
+        learning_curve = hindsight_agent.get_learning_curve_demo(conn_obj)
+        stats = hindsight_agent.get_memory_stats(conn_obj)
+
+        return render_template(
+            "agent.html",
+            patients_sample=patients_sample,
+            selected_bank=selected_bank,
+            query_text=query_text,
+            reflection=reflection_result,
+            retain_result=retain_result,
+            learning_curve=learning_curve,
+            stats=stats,
+            global_bank_id=GLOBAL_BANK_ID,
+        )
+
+    @app.route("/api/agent/retain", methods=["POST"])
+    @login_required
+    @rate_limit(limiter, "write")
+    def api_agent_retain():
+        payload = request.get_json(silent=True) or request.form
+        bank_id = str(payload.get("bank_id", GLOBAL_BANK_ID)).strip() or GLOBAL_BANK_ID
+        content = str(payload.get("content", "")).strip()
+        memory_type = str(payload.get("memory_type", "experience")).strip() or "experience"
+        if not content:
+            return jsonify({"error": "missing_content", "message": "content is required."}), 400
+        result = hindsight_agent.retain(
+            db(),
+            bank_id,
+            content,
+            memory_type=memory_type,
+            metadata={"source": "api", "actor": g.user["username"]},
+        )
+        return jsonify(result), 201
+
+    @app.route("/api/agent/recall", methods=["GET"])
+    @login_required
+    @rate_limit(limiter, "read")
+    def api_agent_recall():
+        bank_id = request.args.get("bank_id", GLOBAL_BANK_ID).strip() or GLOBAL_BANK_ID
+        query = request.args.get("q", "").strip() or "recent checkup and outreach history"
+        limit = min(max(int(request.args.get("limit", "6")), 1), 20)
+        return jsonify(hindsight_agent.recall(db(), bank_id, query, limit=limit))
+
+    @app.route("/api/agent/reflect", methods=["POST"])
+    @login_required
+    @rate_limit(limiter, "read")
+    def api_agent_reflect():
+        payload = request.get_json(silent=True) or request.form
+        bank_id = str(payload.get("bank_id", GLOBAL_BANK_ID)).strip() or GLOBAL_BANK_ID
+        query = str(payload.get("query", "")).strip() or "Summarize risks and recommended follow-up action."
+        return jsonify(hindsight_agent.reflect(db(), bank_id, query))
 
     return app
 

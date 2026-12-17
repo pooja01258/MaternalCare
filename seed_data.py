@@ -14,6 +14,7 @@ from database import (
     log_audit,
     refresh_overdue_statuses,
 )
+from hindsight_agent import GLOBAL_BANK_ID, extract_entities
 
 FIRST_NAMES = [
     "Ananya", "Bhavana", "Chaitra", "Deepika", "Eshwari", "Farida", "Gayatri",
@@ -70,7 +71,15 @@ def seed_synthetic_data(
 
     try:
         if reset_existing:
-            for tbl in ("audit_logs", "alerts", "followups", "checkups", "patients", "mock_abha_registry"):
+            for tbl in (
+                "hindsight_memories",
+                "audit_logs",
+                "alerts",
+                "followups",
+                "checkups",
+                "patients",
+                "mock_abha_registry",
+            ):
                 conn.execute(f"DELETE FROM {tbl}")
             conn.commit()
 
@@ -322,6 +331,7 @@ def seed_synthetic_data(
 
         conn.commit()
         status_counts = refresh_overdue_statuses(conn, as_of_date=ref.isoformat())
+        hindsight_count = _seed_hindsight_memories(conn, ref, rng)
         conn.commit()
     finally:
         conn.close()
@@ -335,8 +345,112 @@ def seed_synthetic_data(
         "unregistered_abha_profiles": unregistered_abha_count,
         "checkups": created_checkups,
         "followups": created_followups,
+        "hindsight_memories": hindsight_count,
         **status_counts,
     }
+
+
+def _seed_hindsight_memories(conn: Any, ref: date, rng: random.Random) -> int:
+    """Seed Hindsight memory banks so Learning Curve (1 -> 5 -> 10+) is demonstrable."""
+    import json
+
+    rows_to_insert: list[tuple[str, str, str, str, str, str]] = []
+    now_iso = datetime.combine(ref, datetime.min.time()).replace(hour=9, minute=0).isoformat()
+
+    global_facts = [
+        (
+            "world_fact",
+            "ASHA home visits in Sector B and Ward 4 have 3x higher resolution rate than phone calls when mothers are unreachable.",
+        ),
+        (
+            "experience",
+            "Tuesday afternoon slots show elevated missed checkups due to local market day and transport barriers.",
+        ),
+        (
+            "world_fact",
+            "Anemia cases (Hb < 10.0 g/dL) respond best when ASHA workers verify IFA tablet adherence during doorstep visits.",
+        ),
+        (
+            "experience",
+            "Morning clinic windows (9 AM - 11 AM) reduce transport-related missed appointments across rural localities.",
+        ),
+    ]
+    for mtype, text in global_facts:
+        rows_to_insert.append(
+            (
+                GLOBAL_BANK_ID,
+                mtype,
+                text,
+                json.dumps(extract_entities(text)),
+                json.dumps({"source": "seed_global"}),
+                now_iso,
+            )
+        )
+
+    outreach_notes = [
+        "Mother prefers morning 9 AM - 11 AM visits; afternoon transport is difficult.",
+        "Phone was unreachable twice; ASHA home visit succeeded with mother-in-law support.",
+        "Husband works out of town on Tuesdays; reschedule clinic checkups to Friday morning.",
+        "Responded well to reminder one day prior; prefers doorstep follow-up during monsoon rain.",
+    ]
+
+    patients = conn.execute(
+        "SELECT id, registration_id, full_name, case_status, address FROM patients ORDER BY id"
+    ).fetchall()
+    for idx, p in enumerate(patients):
+        bank_id = f"patient:{p['registration_id']}"
+        checkups = conn.execute(
+            "SELECT checkup_date, bp_systolic, bp_diastolic, hb_level, weight_kg, notes FROM checkups WHERE patient_id = ? ORDER BY checkup_date ASC",
+            (p["id"],),
+        ).fetchall()
+        followups = conn.execute(
+            "SELECT followup_date, outcome, remarks FROM followups WHERE patient_id = ? ORDER BY followup_date ASC",
+            (p["id"],),
+        ).fetchall()
+
+        # Keep a few patients at Interaction 1 (cold start) to contrast with Interaction 5+
+        if idx % 7 == 0 and checkups:
+            c0 = checkups[0]
+            txt = f"Initial registration & checkup for {p['full_name']} ({p['registration_id']}) on {c0['checkup_date']}."
+            rows_to_insert.append(
+                (bank_id, "experience", txt, json.dumps(extract_entities(txt)), json.dumps({"source": "seed"}), c0["checkup_date"] + "T10:00:00")
+            )
+            continue
+
+        for c in checkups:
+            bp = f"BP {c['bp_systolic']}/{c['bp_diastolic']}" if c["bp_systolic"] else "BP recorded"
+            hb = f"Hb {c['hb_level']} g/dL" if c["hb_level"] else ""
+            txt = f"Checkup on {c['checkup_date']} for {p['registration_id']}: {bp}, {hb}. {c['notes'] or ''}".strip()
+            rows_to_insert.append(
+                (bank_id, "experience", txt, json.dumps(extract_entities(txt)), json.dumps({"source": "checkup"}), c["checkup_date"] + "T10:30:00")
+            )
+
+        for f in followups:
+            txt = f"Follow-up on {f['followup_date']} for {p['registration_id']}: outcome={f['outcome']}. {f['remarks'] or ''}".strip()
+            rows_to_insert.append(
+                (bank_id, "experience", txt, json.dumps(extract_entities(txt)), json.dumps({"source": "followup"}), f["followup_date"] + "T14:00:00")
+            )
+
+        if p["case_status"] in ("overdue", "escalated") or idx % 3 == 0:
+            pref = outreach_notes[idx % len(outreach_notes)]
+            txt = f"Learned outreach pattern for {p['full_name']} ({p['registration_id']}): {pref}"
+            rows_to_insert.append(
+                (bank_id, "observation", txt, json.dumps(extract_entities(txt)), json.dumps({"source": "learned_pattern"}), now_iso)
+            )
+        if p["case_status"] == "escalated":
+            esc_txt = f"Case {p['registration_id']} escalated after 14-day overdue window; requires urgent ASHA home visit and verified checkup."
+            rows_to_insert.append(
+                (bank_id, "observation", esc_txt, json.dumps(extract_entities(esc_txt)), json.dumps({"source": "escalation"}), now_iso)
+            )
+
+    conn.executemany(
+        """
+        INSERT INTO hindsight_memories (bank_id, memory_type, content, entities, metadata, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        rows_to_insert,
+    )
+    return len(rows_to_insert)
 
 
 if __name__ == "__main__":

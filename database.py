@@ -3,13 +3,135 @@
 from __future__ import annotations
 
 import os
+import re
 import sqlite3
 from datetime import date, datetime
 from typing import Any
 
 from werkzeug.security import generate_password_hash
 
+try:
+    import psycopg  # type: ignore
+except ImportError:  # pragma: no cover - optional for local SQLite runs
+    psycopg = None
+
 DEFAULT_DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "maternal_healthcare.db")
+
+
+def get_database_url() -> str:
+    """Return managed Postgres URL from env if configured."""
+    return (
+        os.environ.get("DATABASE_URL", "").strip()
+        or os.environ.get("POSTGRES_URL", "").strip()
+    )
+
+
+def is_postgres(db_path: str | None = None) -> bool:
+    """Use Postgres when DATABASE_URL/POSTGRES_URL is set and no explicit SQLite file is requested."""
+    if db_path or os.environ.get("MATERNALCARE_DB"):
+        return False
+    url = get_database_url()
+    return url.startswith("postgres://") or url.startswith("postgresql://")
+
+
+class PgRow(dict):
+    """Row supporting both dict key lookup (`row['col']`) and index lookup (`row[0]`)."""
+
+    def __init__(self, columns: list[str], values: tuple[Any, ...]):
+        super().__init__(zip(columns, values))
+        self._values = values
+
+    def __getitem__(self, key: Any) -> Any:
+        if isinstance(key, int):
+            return self._values[key]
+        return super().__getitem__(key)
+
+
+def _translate_sql(sql: str) -> str:
+    translated = sql.replace("?", "%s")
+    if re.match(r"^\s*INSERT\s+OR\s+IGNORE\s+INTO\s+", translated, re.I):
+        translated = re.sub(
+            r"^\s*INSERT\s+OR\s+IGNORE\s+INTO\s+",
+            "INSERT INTO ",
+            translated,
+            count=1,
+            flags=re.I,
+        ).rstrip().rstrip(";")
+        translated = f"{translated} ON CONFLICT DO NOTHING"
+    return translated
+
+
+class PgCursorWrapper:
+    """Minimal sqlite3.Cursor-compatible wrapper around a psycopg cursor."""
+
+    def __init__(self, cur: Any, lastrowid: int | None = None):
+        self._cur = cur
+        self.lastrowid = lastrowid
+
+    def _wrap(self, row: tuple[Any, ...] | None) -> PgRow | None:
+        if row is None:
+            return None
+        cols = [d.name for d in self._cur.description]
+        return PgRow(cols, row)
+
+    def fetchone(self) -> PgRow | None:
+        return self._wrap(self._cur.fetchone())
+
+    def fetchall(self) -> list[PgRow]:
+        rows = self._cur.fetchall()
+        if not rows:
+            return []
+        cols = [d.name for d in self._cur.description]
+        return [PgRow(cols, r) for r in rows]
+
+
+class PgConnectionWrapper:
+    """Minimal sqlite3.Connection-compatible wrapper around a psycopg connection."""
+
+    def __init__(self, raw_conn: Any):
+        self._conn = raw_conn
+
+    def execute(self, sql: str, params: tuple[Any, ...] | list[Any] = ()) -> PgCursorWrapper:
+        translated = _translate_sql(sql)
+        cur = self._conn.cursor()
+        is_insert = bool(re.match(r"^\s*INSERT\s+INTO\s+", translated, re.I))
+        has_returning = "RETURNING" in translated.upper()
+        has_conflict = "ON CONFLICT" in translated.upper()
+        lastrowid: int | None = None
+
+        if is_insert and not has_returning and not has_conflict:
+            try:
+                cur.execute("SAVEPOINT mc_insert_sp")
+                cur.execute(translated.rstrip().rstrip(";") + " RETURNING id", params)
+                row = cur.fetchone()
+                cur.execute("RELEASE SAVEPOINT mc_insert_sp")
+                if row:
+                    lastrowid = int(row[0])
+                return PgCursorWrapper(cur, lastrowid=lastrowid)
+            except Exception:
+                cur.execute("ROLLBACK TO SAVEPOINT mc_insert_sp")
+                cur.execute(translated, params)
+                return PgCursorWrapper(cur, lastrowid=None)
+
+        cur.execute(translated, params)
+        return PgCursorWrapper(cur, lastrowid=lastrowid)
+
+    def executemany(self, sql: str, seq_of_params: Any) -> None:
+        translated = _translate_sql(sql)
+        cur = self._conn.cursor()
+        cur.executemany(translated, seq_of_params)
+
+    def executescript(self, script: str) -> None:
+        cur = self._conn.cursor()
+        for stmt in script.split(";"):
+            if stmt.strip():
+                cur.execute(stmt)
+
+    def commit(self) -> None:
+        self._conn.commit()
+
+    def close(self) -> None:
+        self._conn.close()
 
 
 def get_db_path() -> str:
@@ -17,8 +139,13 @@ def get_db_path() -> str:
     return os.environ.get("MATERNALCARE_DB", DEFAULT_DB_PATH)
 
 
-def get_connection(db_path: str | None = None) -> sqlite3.Connection:
-    """Open a configured, compact-friendly SQLite connection."""
+def get_connection(db_path: str | None = None) -> Any:
+    """Open a configured database connection (Postgres if DATABASE_URL is set, else SQLite)."""
+    if is_postgres(db_path):
+        if psycopg is None:
+            raise RuntimeError("psycopg is required when DATABASE_URL is set.")
+        return PgConnectionWrapper(psycopg.connect(get_database_url()))
+
     path = db_path or get_db_path()
     conn = sqlite3.connect(path, timeout=15.0)
     conn.row_factory = sqlite3.Row
@@ -29,8 +156,146 @@ def get_connection(db_path: str | None = None) -> sqlite3.Connection:
     return conn
 
 
+def _init_postgres_db(conn: PgConnectionWrapper) -> None:
+    """Create PostgreSQL tables and indexes if they do not exist."""
+    conn.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS hospitals (
+            id SERIAL PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            district TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS users (
+            id SERIAL PRIMARY KEY,
+            username TEXT NOT NULL UNIQUE,
+            password_hash TEXT NOT NULL,
+            full_name TEXT NOT NULL,
+            role TEXT NOT NULL CHECK(role IN ('staff', 'asha', 'authority')),
+            hospital_id INTEGER REFERENCES hospitals(id) ON DELETE SET NULL,
+            phone TEXT,
+            last_lat DOUBLE PRECISION,
+            last_lng DOUBLE PRECISION,
+            location_updated_at TEXT
+        );
+
+        CREATE TABLE IF NOT EXISTS mock_abha_registry (
+            abha_number TEXT PRIMARY KEY,
+            full_name TEXT NOT NULL,
+            age INTEGER NOT NULL,
+            phone TEXT NOT NULL,
+            address TEXT NOT NULL,
+            blood_group TEXT NOT NULL,
+            linked_hospital_code TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS patients (
+            id SERIAL PRIMARY KEY,
+            registration_id TEXT NOT NULL UNIQUE,
+            abha_number TEXT UNIQUE,
+            full_name TEXT NOT NULL,
+            age INTEGER NOT NULL CHECK(age BETWEEN 12 AND 65),
+            phone TEXT NOT NULL,
+            address TEXT NOT NULL,
+            hospital_id INTEGER NOT NULL REFERENCES hospitals(id),
+            assigned_worker_id INTEGER REFERENCES users(id),
+            lmp_date TEXT,
+            latitude DOUBLE PRECISION,
+            longitude DOUBLE PRECISION,
+            location_updated_at TEXT,
+            overdue_since TEXT,
+            case_status TEXT NOT NULL DEFAULT 'active'
+                CHECK(case_status IN ('active', 'overdue', 'escalated', 'resolved')),
+            last_resolved_at TEXT,
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS checkups (
+            id SERIAL PRIMARY KEY,
+            patient_id INTEGER NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+            checkup_date TEXT NOT NULL,
+            bp_systolic INTEGER CHECK(bp_systolic IS NULL OR bp_systolic BETWEEN 50 AND 260),
+            bp_diastolic INTEGER CHECK(bp_diastolic IS NULL OR bp_diastolic BETWEEN 30 AND 160),
+            weight_kg DOUBLE PRECISION CHECK(weight_kg IS NULL OR weight_kg BETWEEN 25 AND 200),
+            hb_level DOUBLE PRECISION CHECK(hb_level IS NULL OR hb_level BETWEEN 2 AND 22),
+            notes TEXT,
+            next_checkup_date TEXT,
+            verified INTEGER NOT NULL DEFAULT 1 CHECK(verified IN (0, 1)),
+            recorded_by_id INTEGER REFERENCES users(id),
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS followups (
+            id SERIAL PRIMARY KEY,
+            patient_id INTEGER NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+            worker_id INTEGER REFERENCES users(id),
+            followup_date TEXT NOT NULL,
+            outcome TEXT NOT NULL CHECK(
+                outcome IN ('contacted', 'visited', 'rescheduled', 'unreachable', 'resolved')
+            ),
+            remarks TEXT,
+            visit_lat DOUBLE PRECISION,
+            visit_lng DOUBLE PRECISION,
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS alerts (
+            id SERIAL PRIMARY KEY,
+            patient_id INTEGER NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+            target_role TEXT NOT NULL CHECK(target_role IN ('staff', 'asha', 'authority')),
+            target_user_id INTEGER REFERENCES users(id),
+            alert_type TEXT NOT NULL CHECK(alert_type IN ('overdue_first', 'escalation_14d')),
+            episode_key TEXT NOT NULL,
+            message TEXT NOT NULL,
+            is_read INTEGER NOT NULL DEFAULT 0 CHECK(is_read IN (0, 1)),
+            created_at TEXT NOT NULL,
+            UNIQUE(patient_id, target_role, alert_type, episode_key)
+        );
+
+        CREATE TABLE IF NOT EXISTS audit_logs (
+            id SERIAL PRIMARY KEY,
+            actor_user_id INTEGER REFERENCES users(id),
+            action TEXT NOT NULL,
+            entity_type TEXT NOT NULL,
+            entity_id INTEGER,
+            details TEXT,
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS hindsight_memories (
+            id SERIAL PRIMARY KEY,
+            bank_id TEXT NOT NULL,
+            memory_type TEXT NOT NULL DEFAULT 'experience',
+            content TEXT NOT NULL,
+            entities TEXT NOT NULL DEFAULT '[]',
+            metadata TEXT NOT NULL DEFAULT '{}',
+            created_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_patients_reg ON patients(registration_id);
+        CREATE INDEX IF NOT EXISTS idx_patients_abha ON patients(abha_number);
+        CREATE INDEX IF NOT EXISTS idx_patients_status ON patients(case_status, hospital_id);
+        CREATE INDEX IF NOT EXISTS idx_patients_worker ON patients(assigned_worker_id, case_status);
+        CREATE INDEX IF NOT EXISTS idx_checkups_patient_latest ON checkups(patient_id, checkup_date DESC, id DESC);
+        CREATE INDEX IF NOT EXISTS idx_followups_patient ON followups(patient_id, followup_date DESC, id DESC);
+        CREATE INDEX IF NOT EXISTS idx_alerts_unread ON alerts(target_role, target_user_id, is_read);
+        CREATE INDEX IF NOT EXISTS idx_hindsight_bank ON hindsight_memories(bank_id, created_at DESC);
+        """
+    )
+    conn.commit()
+
+
 def init_db(db_path: str | None = None) -> None:
-    """Create normalized, compact SQLite tables and indexes if they do not exist."""
+    """Create normalized tables and indexes if they do not exist."""
+    if is_postgres(db_path):
+        conn = get_connection(db_path)
+        try:
+            _init_postgres_db(conn)
+        finally:
+            conn.close()
+        return
+
     path = db_path or get_db_path()
     is_new_file = not os.path.exists(path) or os.path.getsize(path) == 0
 
@@ -148,6 +413,16 @@ def init_db(db_path: str | None = None) -> None:
                 created_at TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS hindsight_memories (
+                id INTEGER PRIMARY KEY,
+                bank_id TEXT NOT NULL,
+                memory_type TEXT NOT NULL DEFAULT 'experience',
+                content TEXT NOT NULL,
+                entities TEXT NOT NULL DEFAULT '[]',
+                metadata TEXT NOT NULL DEFAULT '{}',
+                created_at TEXT NOT NULL
+            );
+
             CREATE INDEX IF NOT EXISTS idx_patients_reg ON patients(registration_id);
             CREATE INDEX IF NOT EXISTS idx_patients_abha ON patients(abha_number);
             CREATE INDEX IF NOT EXISTS idx_patients_status ON patients(case_status, hospital_id);
@@ -155,6 +430,7 @@ def init_db(db_path: str | None = None) -> None:
             CREATE INDEX IF NOT EXISTS idx_checkups_patient_latest ON checkups(patient_id, checkup_date DESC, id DESC);
             CREATE INDEX IF NOT EXISTS idx_followups_patient ON followups(patient_id, followup_date DESC, id DESC);
             CREATE INDEX IF NOT EXISTS idx_alerts_unread ON alerts(target_role, target_user_id, is_read);
+            CREATE INDEX IF NOT EXISTS idx_hindsight_bank ON hindsight_memories(bank_id, created_at DESC);
             """
         )
 
@@ -492,8 +768,37 @@ def record_checkup(
     return checkup_id
 
 
-def get_storage_stats(conn: sqlite3.Connection, db_path: str | None = None) -> dict[str, Any]:
-    """Return SQLite file size, page statistics, journal/auto_vacuum settings, and table counts."""
+def get_storage_stats(conn: Any, db_path: str | None = None) -> dict[str, Any]:
+    """Return database storage statistics and table row counts."""
+    tables = [
+        "hospitals",
+        "users",
+        "mock_abha_registry",
+        "patients",
+        "checkups",
+        "followups",
+        "alerts",
+        "audit_logs",
+    ]
+    if isinstance(conn, PgConnectionWrapper) or is_postgres(db_path):
+        row_counts = {
+            tbl: conn.execute(f"SELECT COUNT(*) FROM {tbl}").fetchone()[0]
+            for tbl in tables
+        }
+        return {
+            "db_path": "postgresql (managed)",
+            "file_bytes": 0,
+            "file_kb": 0.0,
+            "wal_bytes": 0,
+            "page_size": 8192,
+            "page_count": 0,
+            "freelist_count": 0,
+            "auto_vacuum": "POSTGRES_AUTOVACUUM",
+            "journal_mode": "WAL (PG)",
+            "row_counts": row_counts,
+            "total_rows": sum(row_counts.values()),
+        }
+
     path = db_path or get_db_path()
     # Flush WAL pages so file size reflects actual compact state accurately
     conn.execute("PRAGMA wal_checkpoint(TRUNCATE);")
@@ -508,16 +813,6 @@ def get_storage_stats(conn: sqlite3.Connection, db_path: str | None = None) -> d
     wal_path = f"{path}-wal"
     wal_bytes = os.path.getsize(wal_path) if os.path.exists(wal_path) else 0
 
-    tables = [
-        "hospitals",
-        "users",
-        "mock_abha_registry",
-        "patients",
-        "checkups",
-        "followups",
-        "alerts",
-        "audit_logs",
-    ]
     row_counts = {
         tbl: conn.execute(f"SELECT COUNT(*) FROM {tbl}").fetchone()[0]
         for tbl in tables
@@ -544,6 +839,14 @@ def compact_database(db_path: str | None = None) -> dict[str, Any]:
     Shrink the SQLite database using VACUUM + ANALYZE + WAL checkpoint,
     returning before/after storage metrics.
     """
+    if is_postgres(db_path):
+        conn = get_connection(db_path)
+        try:
+            stats = get_storage_stats(conn, db_path)
+        finally:
+            conn.close()
+        return {"before": stats, "after": stats, "saved_bytes": 0, "saved_kb": 0.0}
+
     path = db_path or get_db_path()
     conn = get_connection(path)
     try:

@@ -297,6 +297,61 @@ class MaternalCareTestCase(unittest.TestCase):
         self.assertAlmostEqual(u_row["last_lat"], 17.40123, places=5)
         self.assertAlmostEqual(p_row["longitude"], 78.47654, places=5)
 
+    def test_hindsight_memory_retain_recall_reflect_and_learning_curve(self) -> None:
+        self._login("staff_charminar")
+
+        # /agent console renders cleanly
+        agent_resp = self.client.get("/agent")
+        self.assertEqual(agent_resp.status_code, 200)
+        agent_html = agent_resp.get_data(as_text=True)
+        self.assertIn("Hindsight AI Memory Agent", agent_html)
+        self.assertIn("Learning Curve", agent_html)
+
+        # Retain -> Recall -> Reflect via API for a patient bank
+        bank_id = "patient:MC-2026-9999"
+        r1 = self.client.post(
+            "/api/agent/retain",
+            json={
+                "bank_id": bank_id,
+                "content": "Mother prefers morning 9 AM visits; phone was unreachable so ASHA home visit succeeded.",
+                "memory_type": "observation",
+            },
+        )
+        self.assertEqual(r1.status_code, 201)
+        data1 = r1.get_json()
+        self.assertEqual(data1["interaction_count"], 1)
+        self.assertIn("morning_preference", data1["entities"])
+        self.assertIn("home_visit_effective", data1["entities"])
+
+        r2 = self.client.post(
+            "/api/agent/retain",
+            json={
+                "bank_id": bank_id,
+                "content": "Checkup showed BP 148/96 and Hb 9.1 g/dL (anemia risk).",
+                "memory_type": "experience",
+            },
+        )
+        self.assertEqual(r2.status_code, 201)
+        self.assertEqual(r2.get_json()["interaction_count"], 2)
+
+        rec = self.client.get(f"/api/agent/recall?bank_id={bank_id}&q=morning+BP+home+visit")
+        self.assertEqual(rec.status_code, 200)
+        self.assertGreaterEqual(len(rec.get_json()["results"]), 2)
+
+        ref = self.client.post(
+            "/api/agent/reflect",
+            json={"bank_id": bank_id, "query": "How should ASHA follow up with this mother?"},
+        )
+        self.assertEqual(ref.status_code, 200)
+        ref_json = ref.get_json()
+        self.assertIn("Pattern Forming", ref_json["maturity"]["stage"])
+        self.assertIn("BP", ref_json["answer"])
+
+        # Worker view also renders Hindsight Memory Brief
+        self._login("asha_anita")
+        w_html = self.client.get("/worker").get_data(as_text=True)
+        self.assertIn("Hindsight Memory Brief", w_html)
+
 
 if __name__ == "__main__":
     unittest.main()

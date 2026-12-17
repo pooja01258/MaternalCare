@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}MaternalCare Prototype{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
   {% block head_extra %}{% endblock %}
 </head>
@@ -15,6 +18,10 @@
 
   <header class="topbar">
     <a class="brand" href="{{ url_for('index') if current_user and current_user.role != 'asha' else url_for('worker_app') }}">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect width="24" height="24" rx="6" fill="#0b7a75"/>
+        <path d="M12 6.5v11M6.5 12h11" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>
       <span>MaternalCare</span>
     </a>
 
@@ -29,16 +36,19 @@
         <a href="{{ url_for('dashboard') }}">Follow-up Dashboard</a>
         <a href="{{ url_for('abha_portal') }}">ABHA Lookup</a>
         <a href="{{ url_for('analytics_view') }}">Data Analysis</a>
+        <a href="{{ url_for('agent_console') }}">Hindsight AI</a>
         <a href="{{ url_for('system_status') }}">SQLite &amp; Rate Limit</a>
         <a href="{{ url_for('worker_app') }}">Worker App</a>
       {% elif current_user.role == 'authority' %}
         <a href="{{ url_for('authority_dashboard') }}">Authority</a>
         <a href="{{ url_for('patients_list') }}">Patient Details</a>
         <a href="{{ url_for('analytics_view') }}">Data Analysis</a>
+        <a href="{{ url_for('agent_console') }}">Hindsight AI</a>
         <a href="{{ url_for('abha_portal') }}">ABHA Lookup</a>
         <a href="{{ url_for('system_status') }}">SQLite &amp; Rate Limit</a>
       {% else %}
         <a href="{{ url_for('worker_app') }}">Worker Mobile App</a>
+        <a href="{{ url_for('agent_console') }}">Hindsight AI</a>
         <a href="{{ url_for('abha_portal') }}">ABHA Lookup</a>
         <a href="{{ url_for('patients_list') }}">My Cases</a>
       {% endif %}

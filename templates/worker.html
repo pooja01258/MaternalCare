@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
   <meta name="theme-color" content="#0b7a75">
   <title>MaternalCare Worker App (ASHA / ANM)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="manifest" href="{{ url_for('pwa_manifest') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/worker.css') }}">
 </head>
@@ -17,6 +20,7 @@
       </div>
     </div>
     <div style="display:flex;gap:0.4rem;align-items:center;">
+      <a class="w-btn-ghost" href="{{ url_for('agent_console') }}">AI Memory</a>
       {% if current_user.role != 'asha' %}
         <a class="w-btn-ghost" href="{{ url_for('index') }}">Hospital Web</a>
       {% endif %}
@@ -170,6 +174,16 @@
             <div style="color:#b42318;"><strong>Overdue:</strong> {{ c.days_overdue }}d (since {{ c.overdue_since }})</div>
           {% endif %}
         </div>
+
+        {% if c.hindsight_brief %}
+        <div style="margin-top:0.55rem;padding:0.55rem 0.65rem;background:#f0f9f8;border-left:3px solid #0b7a75;border-radius:6px;font-size:0.84rem;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.2rem;">
+            <strong>Hindsight Memory Brief</strong>
+            <span class="w-muted mono" style="font-size:0.75rem;">{{ c.hindsight_brief.maturity.badge }} ({{ c.hindsight_brief.interaction_count }})</span>
+          </div>
+          <div>{{ c.hindsight_brief.answer }}</div>
+        </div>
+        {% endif %}
 
         <details style="margin-top:0.6rem;">
           <summary class="w-link" style="cursor:pointer;">+ Log Follow-Up Visit / Call</summary>

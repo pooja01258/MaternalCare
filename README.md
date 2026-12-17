@@ -18,6 +18,10 @@
 - **Compact SQLite & Rate Limiting (`database.py`, `rate_limiter.py`, `/system`)**:
   - Normalized integer-key schema, `WITHOUT ROWID` mock ABHA directory, WAL mode, `PRAGMA auto_vacuum = INCREMENTAL`, and `VACUUM` compaction.
   - Thread-safe sliding-window rate limiter enforcing per-tier `429 Too Many Requests` + `X-RateLimit-*` headers.
+- **Hindsight AI Memory Agent (`hindsight_agent.py`, `/agent`, `/api/agent/*`)**:
+  - Persistent `retain`, `recall`, and `reflect` memory per patient (`patient:<reg_id>`) and facility (`facility:global`).
+  - Automatically retains checkups, follow-ups, and outreach barriers; surfaces personalized care & ASHA outreach briefs on `/patient/<id>`, `/worker`, `/authority`, and `/agent`.
+  - Supports **Hindsight Cloud** (`HINDSIGHT_API_KEY` + optional `hindsight-client`) and **Groq** (`GROQ_API_KEY`) with a built-in local SQLite Hindsight fallback for offline demos.
 
 ## Quick Start
 ```powershell

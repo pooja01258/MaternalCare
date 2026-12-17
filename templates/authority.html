@@ -24,6 +24,19 @@
   </div>
 </div>
 
+{% if authority_insight %}
+<div class="card" style="border-left:4px solid var(--teal);background:#f6fbfa;">
+  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;align-items:center;margin-bottom:0.35rem;">
+    <div>
+      <strong>Hindsight Systemic Memory Reflection</strong>
+      <span class="badge badge-active" style="margin-left:0.4rem;">{{ authority_insight.total_system_memories }} total memories</span>
+    </div>
+    <a class="btn btn-secondary btn-sm" href="{{ url_for('agent_console') }}">Inspect Memory Banks</a>
+  </div>
+  <p style="margin:0.25rem 0;">{{ authority_insight.answer }}</p>
+</div>
+{% endif %}
+
 <div class="grid grid-2">
   <section class="card table-wrap">
     <h3>Staff Nurse Data &amp; Facility Activity</h3>

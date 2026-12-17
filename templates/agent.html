@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}Hindsight AI Memory Console — MaternalCare{% endblock %}
+{% block content %}
+<div class="card">
+  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;align-items:center;">
+    <div>
+      <h2 style="margin-bottom:0.2rem;">Hindsight AI Memory Agent</h2>
+      <div class="muted">
+        Persistent <span class="mono">retain</span> / <span class="mono">recall</span> / <span class="mono">reflect</span> memory across antenatal visits &amp; ASHA follow-ups.
+      </div>
+    </div>
+    <div style="text-align:right;">
+      <span class="badge badge-active">{{ stats.mode }}</span>
+      <div class="muted mono" style="font-size:0.8rem;margin-top:0.25rem;">
+        {{ stats.total_memories }} memories · {{ stats.total_banks }} banks · {{ stats.llm_mode }}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <section class="card">
+    <h3>Ask / Reflect on Memory (<span class="mono">reflect</span>)</h3>
+    <form method="post" action="{{ url_for('agent_console') }}">
+      <input type="hidden" name="action" value="reflect">
+      <label class="label" for="bank_select">Memory Bank</label>
+      <select id="bank_select" name="bank_id" class="input">
+        <option value="{{ global_bank_id }}" {% if selected_bank == global_bank_id %}selected{% endif %}>
+          {{ global_bank_id }} (Facility-wide patterns)
+        </option>
+        {% for p in patients_sample %}
+          {% set b = 'patient:' + p.registration_id %}
+          <option value="{{ b }}" {% if selected_bank == b %}selected{% endif %}>
+            {{ p.registration_id }} — {{ p.full_name }} ({{ p.case_status }})
+          </option>
+        {% endfor %}
+      </select>
+
+      <label class="label" for="query_input">Question for Hindsight Agent</label>
+      <input id="query_input" name="query" class="input" value="{{ query_text }}" placeholder="e.g. Why did she miss her last checkup and what outreach works best?">
+      <button class="btn" type="submit">Recall &amp; Reflect</button>
+    </form>
+
+    {% if reflection %}
+    <div style="margin-top:1rem;padding:0.85rem;background:#f6fbfa;border-left:4px solid var(--teal);border-radius:6px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.35rem;">
+        <strong>Agent Reflection</strong>
+        <span class="badge badge-active">{{ reflection.maturity.stage }}</span>
+      </div>
+      <p style="margin:0.25rem 0 0.6rem;">{{ reflection.answer }}</p>
+      {% if reflection.recalled_memories %}
+      <details>
+        <summary class="muted" style="cursor:pointer;">View {{ reflection.recalled_memories|length }} recalled memory items</summary>
+        <ul style="margin:0.5rem 0 0;padding-left:1.1rem;font-size:0.88rem;">
+          {% for m in reflection.recalled_memories %}
+          <li style="margin-bottom:0.35rem;">
+            <span class="mono">[{{ m.type }} | score {{ m.score }}]</span> {{ m.text }}
+            <span class="muted">({{ m.created_at }})</span>
+          </li>
+          {% endfor %}
+        </ul>
+      </details>
+      {% endif %}
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h3>Retain New Observation (<span class="mono">retain</span>)</h3>
+    <p class="muted">Log a field observation or preference to watch the agent's memory bank learn in real time.</p>
+    <form method="post" action="{{ url_for('agent_console') }}">
+      <input type="hidden" name="action" value="retain">
+      <label class="label" for="retain_bank">Target Memory Bank</label>
+      <select id="retain_bank" name="bank_id" class="input">
+        <option value="{{ global_bank_id }}" {% if selected_bank == global_bank_id %}selected{% endif %}>
+          {{ global_bank_id }} (Facility-wide)
+        </option>
+        {% for p in patients_sample %}
+          {% set b = 'patient:' + p.registration_id %}
+          <option value="{{ b }}" {% if selected_bank == b %}selected{% endif %}>
+            {{ p.registration_id }} — {{ p.full_name }}
+          </option>
+        {% endfor %}
+      </select>
+
+      <label class="label" for="mem_type">Memory Type</label>
+      <select id="mem_type" name="memory_type" class="input">
+        <option value="observation">observation (outreach / barrier / preference)</option>
+        <option value="experience">experience (visit / call / clinical event)</option>
+        <option value="world_fact">world_fact (facility / locality pattern)</option>
+      </select>
+
+      <label class="label" for="retain_content">Observation Text</label>
+      <textarea id="retain_content" name="content" class="input" rows="3" placeholder="e.g. Mother prefers morning 9 AM visits; phone was unreachable so ASHA home visit succeeded."></textarea>
+      <input type="hidden" name="query" value="{{ query_text }}">
+      <button class="btn" type="submit">Retain in Hindsight</button>
+    </form>
+  </section>
+</div>
+
+<section class="card">
+  <h3>Learning Curve: Cold Start vs. Personalized Memory</h3>
+  <p class="muted">Demonstrating how Hindsight improves guidance as interactions accumulate across visits and follow-ups.</p>
+  <div class="grid grid-3">
+    {% for s in learning_curve %}
+    <div style="border:1px solid var(--border);border-radius:8px;padding:0.85rem;background:#fff;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.35rem;">
+        <strong>{{ s.full_name }}</strong>
+        <span class="badge badge-active">{{ s.maturity.badge }} ({{ s.memory_count }})</span>
+      </div>
+      <div class="muted mono" style="font-size:0.8rem;margin-bottom:0.4rem;">{{ s.registration_id }} · {{ s.case_status }}</div>
+      <p style="font-size:0.88rem;margin:0 0 0.5rem;">{{ s.answer }}</p>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('agent_console', bank_id='patient:' + s.registration_id) }}">Inspect Bank</a>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="card table-wrap">
+  <h3>Recent Retained Memories</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Bank</th>
+        <th>Type</th>
+        <th>Content</th>
+        <th>Extracted Entities</th>
+        <th>Created</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in stats.recent_memories %}
+      <tr>
+        <td class="mono">{{ m.bank_id }}</td>
+        <td>{{ m.memory_type }}</td>
+        <td>{{ m.content }}</td>
+        <td class="mono" style="font-size:0.8rem;">{{ m.entities|join(', ') if m.entities else '—' }}</td>
+        <td class="muted">{{ m.created_at }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

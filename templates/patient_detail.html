@@ -36,6 +36,28 @@
   </div>
 </div>
 
+{% if hindsight_brief %}
+<div class="card" style="border-left:4px solid var(--teal);background:#f6fbfa;">
+  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;align-items:center;margin-bottom:0.4rem;">
+    <div>
+      <strong>Hindsight AI Care &amp; Outreach Copilot</strong>
+      <span class="badge badge-active" style="margin-left:0.4rem;">{{ hindsight_brief.maturity.stage }}</span>
+      <span class="muted mono" style="font-size:0.8rem;margin-left:0.4rem;">bank: {{ hindsight_brief.bank_id }}</span>
+    </div>
+    <a class="btn btn-secondary btn-sm" href="{{ url_for('agent_console', bank_id=hindsight_brief.bank_id) }}">Open in Hindsight Console</a>
+  </div>
+  <p style="margin:0.35rem 0;">{{ hindsight_brief.answer }}</p>
+  {% if hindsight_brief.entities_detected %}
+  <div class="muted" style="font-size:0.82rem;">
+    Recalled signals:
+    {% for ent in hindsight_brief.entities_detected %}
+      <span class="mono" style="background:#e6f4f1;padding:0.1rem 0.4rem;border-radius:4px;margin-right:0.25rem;">{{ ent }}</span>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
 <div class="grid grid-2">
   {% if current_user.role == 'staff' %}
   <section class="card">
