@@ -136,7 +136,11 @@ class PgConnectionWrapper:
 
 def get_db_path() -> str:
     """Return active SQLite database path (overrideable via MATERNALCARE_DB env var)."""
-    return os.environ.get("MATERNALCARE_DB", DEFAULT_DB_PATH)
+    if os.environ.get("MATERNALCARE_DB"):
+        return os.environ["MATERNALCARE_DB"]
+    if os.environ.get("VERCEL"):
+        return "/tmp/maternal_healthcare.db"
+    return DEFAULT_DB_PATH
 
 
 def get_connection(db_path: str | None = None) -> Any:
