@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}MaternalCare Prototype{% endblock %}</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='icons/favicon-32.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -18,10 +20,7 @@
 
   <header class="topbar">
     <a class="brand" href="{{ url_for('index') if current_user and current_user.role != 'asha' else url_for('worker_app') }}">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <rect width="24" height="24" rx="6" fill="#000000"/>
-        <path d="M12 6.5v11M6.5 12h11" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
-      </svg>
+      <img src="{{ url_for('static', filename='icons/icon-192.png') }}" alt="MaternalCare" width="26" height="26" style="border-radius:7px;object-fit:cover;">
       <span>MaternalCare</span>
     </a>
 
