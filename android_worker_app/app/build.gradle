@@ -12,9 +12,9 @@ android {
         targetSdk 34
         versionCode 1
         versionName "1.0-prototype"
-        // Default uses 127.0.0.1:5000 (works directly over USB via `adb reverse tcp:5000 tcp:5000`);
-        // tap the gear icon in the app to switch to a laptop LAN IP if running wirelessly.
-        buildConfigField "String", "WORKER_APP_URL", "\"http://127.0.0.1:5000/worker\""
+        // Default points directly to the hosted Vercel HTTPS backend;
+        // tap the gear icon in the app only if you want to switch to a local server.
+        buildConfigField "String", "WORKER_APP_URL", "\"https://maternalcare-sage.vercel.app/worker\""
     }
 
     buildFeatures {

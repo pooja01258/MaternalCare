@@ -79,8 +79,8 @@ public class MainActivity extends AppCompatActivity {
                 if (request.isForMainFrame()) {
                     String html = "<html><body style='font-family:sans-serif;padding:24px;'>"
                             + "<h3>Cannot reach MaternalCare Server</h3>"
-                            + "<p>Ensure the Flask server is running and tap the gear icon above to set your laptop LAN URL "
-                            + "(e.g. <code>http://192.168.1.5:5000/worker</code>).</p>"
+                            + "<p>Check your internet connection, or tap the gear icon above to verify the server URL "
+                            + "(default: <code>https://maternalcare-sage.vercel.app/worker</code>).</p>"
                             + "</body></html>";
                     view.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
                 }
