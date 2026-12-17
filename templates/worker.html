@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-  <meta name="theme-color" content="#0b7a75">
+  <meta name="theme-color" content="#000000">
   <title>MaternalCare Worker App (ASHA / ANM)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -69,7 +69,7 @@
     {% endif %}
 
     {% if abha_lookup and abha_lookup.status == 'registered_patient' %}
-      <div class="w-card" style="border-left:4px solid #0b7a75;">
+      <div class="w-card" style="border-left:4px solid #000000;">
         <div class="w-muted">{{ abha_lookup.prototype_notice }}</div>
         <strong>{{ abha_lookup.patient.full_name }}</strong>
         ({{ abha_lookup.patient.registration_id }} · ABHA {{ abha_lookup.abha_number }})
@@ -106,7 +106,7 @@
       {% endfor %}
 
     {% elif tab == 'locations' %}
-      <section class="w-card" style="border-left:4px solid #0b7a75;">
+      <section class="w-card" style="border-left:4px solid #000000;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">
           <div>
             <strong>Live Worker GPS Tracking</strong>
@@ -171,12 +171,12 @@
             · <strong>Due:</strong> {{ c.latest_next_checkup_date or 'Not scheduled' }}
           </div>
           {% if c.overdue_since %}
-            <div style="color:#b42318;"><strong>Overdue:</strong> {{ c.days_overdue }}d (since {{ c.overdue_since }})</div>
+            <div style="color:#000000;"><strong>Overdue:</strong> {{ c.days_overdue }}d (since {{ c.overdue_since }})</div>
           {% endif %}
         </div>
 
         {% if c.hindsight_brief %}
-        <div style="margin-top:0.55rem;padding:0.55rem 0.65rem;background:#f0f9f8;border-left:3px solid #0b7a75;border-radius:6px;font-size:0.84rem;">
+        <div style="margin-top:0.55rem;padding:0.55rem 0.65rem;background:rgba(255,255,255,0.72);border:1px solid rgba(0,0,0,0.1);border-left:3px solid #000000;border-radius:8px;font-size:0.84rem;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.2rem;">
             <strong>Hindsight Memory Brief</strong>
             <span class="w-muted mono" style="font-size:0.75rem;">{{ c.hindsight_brief.maturity.badge }} ({{ c.hindsight_brief.interaction_count }})</span>

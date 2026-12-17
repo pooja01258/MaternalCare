@@ -24,17 +24,17 @@
   </div>
   <div class="card">
     <div class="kpi-label">Overdue + Escalated Rate</div>
-    <div class="kpi-value" style="color:var(--warn);">{{ data.summary.overdue_pct }}%</div>
+    <div class="kpi-value">{{ data.summary.overdue_pct }}%</div>
     <div class="muted">{{ data.summary.overdue_total }} open follow-up cases</div>
   </div>
   <div class="card">
     <div class="kpi-label">High BP Risk (&ge;140/90)</div>
-    <div class="kpi-value" style="color:var(--danger);">{{ data.clinical.high_bp_count }}</div>
+    <div class="kpi-value">{{ data.clinical.high_bp_count }}</div>
     <div class="muted">Avg systolic: {{ data.clinical.avg_bp_systolic or '—' }} mmHg</div>
   </div>
   <div class="card">
     <div class="kpi-label">Low Hemoglobin (&lt;10 g/dL)</div>
-    <div class="kpi-value" style="color:var(--warn);">{{ data.clinical.low_hb_count }}</div>
+    <div class="kpi-value">{{ data.clinical.low_hb_count }}</div>
     <div class="muted">Avg Hb: {{ data.clinical.avg_hb or '—' }} g/dL ({{ data.clinical.dual_risk_count }} dual-risk)</div>
   </div>
 </div>
@@ -60,7 +60,7 @@
         <span>{{ h.overdue_count }} overdue · {{ h.escalated_count }} escalated ({{ h.overdue_pct }}%)</span>
       </div>
       <div class="bar-track">
-        <div class="bar-fill" style="width:{{ [h.overdue_pct, 100]|min }}%;background:{% if h.overdue_pct >= 50 %}var(--danger){% else %}var(--primary){% endif %};"></div>
+        <div class="bar-fill" style="width:{{ [h.overdue_pct, 100]|min }}%;background:#000000;"></div>
       </div>
     </div>
     {% endfor %}
@@ -76,7 +76,7 @@
         <span>{{ f.cnt }} ({{ ((f.cnt / total_f) * 100)|round(1) }}%)</span>
       </div>
       <div class="bar-track">
-        <div class="bar-fill" style="width:{{ ((f.cnt / total_f) * 100)|round(1) }}%;background:var(--teal);"></div>
+        <div class="bar-fill" style="width:{{ ((f.cnt / total_f) * 100)|round(1) }}%;background:#000000;"></div>
       </div>
     </div>
     {% endfor %}

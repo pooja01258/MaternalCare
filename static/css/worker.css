@@ -1,19 +1,25 @@
+/* MaternalCare Worker PWA & Android WebView — Black & White Liquid Glass */
+
 * { box-sizing: border-box; }
 
 body {
   margin: 0;
   font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
-  background: #f5f5f7;
-  color: rgba(0, 0, 0, 0.88);
+  background:
+    radial-gradient(circle at 10% 5%, rgba(255, 255, 255, 0.95), transparent 45%),
+    radial-gradient(circle at 90% 20%, rgba(0, 0, 0, 0.06), transparent 42%),
+    #ededf0;
+  background-attachment: fixed;
+  color: #0a0a0a;
   padding-bottom: 4.5rem;
   -webkit-font-smoothing: antialiased;
 }
 
 .w-header {
-  background: rgba(11, 122, 117, 0.92);
-  -webkit-backdrop-filter: saturate(220%) blur(16px);
-  backdrop-filter: saturate(220%) blur(16px);
-  color: #fff;
+  background: rgba(12, 12, 12, 0.84);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+  color: #ffffff;
   padding: 0.85rem 1rem;
   display: flex;
   justify-content: space-between;
@@ -21,25 +27,28 @@ body {
   position: sticky;
   top: 0;
   z-index: 10;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 6px 24px rgba(0, 0, 0, 0.14);
 }
 
-.w-title { font-weight: 700; font-size: 1.08rem; }
-.w-sub { font-size: 0.8rem; opacity: 0.9; }
+.w-title { font-weight: 700; font-size: 1.08rem; letter-spacing: -0.02em; }
+.w-sub { font-size: 0.8rem; opacity: 0.78; }
 
 .w-btn-ghost {
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  border-radius: 6px;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 8px;
   padding: 0.3rem 0.65rem;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
+  font-weight: 500;
   text-decoration: none;
 }
 
 .w-banner {
-  background: #094f4c;
-  color: #d7f5f2;
-  font-size: 0.76rem;
+  background: #000000;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 0.74rem;
   padding: 0.35rem 0.8rem;
   text-align: center;
 }
@@ -51,18 +60,26 @@ body {
 }
 
 .w-section-title {
-  margin: 0.5rem 0 0.6rem;
+  margin: 0.55rem 0 0.65rem;
   font-size: 0.96rem;
-  color: #2c4a46;
+  font-weight: 700;
+  color: #000000;
+  letter-spacing: -0.01em;
 }
 
 .w-card {
-  background: #fff;
-  border: 1px solid #d7e5e2;
-  border-radius: 12px;
-  padding: 0.9rem;
-  margin-bottom: 0.8rem;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  background: rgba(255, 255, 255, 0.72);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  outline: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 14px;
+  padding: 0.95rem;
+  margin-bottom: 0.85rem;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.05),
+    0 8px 26px rgba(0, 0, 0, 0.06);
 }
 
 .w-label {
@@ -70,33 +87,37 @@ body {
   font-size: 0.82rem;
   font-weight: 600;
   margin-bottom: 0.25rem;
+  color: #0a0a0a;
 }
 
 .w-input {
   width: 100%;
-  padding: 0.55rem 0.7rem;
-  border: 1px solid #bfd4d0;
-  border-radius: 8px;
-  font-size: 0.95rem;
+  padding: 0.56rem 0.75rem;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 0.94rem;
   margin-bottom: 0.65rem;
-  background: #fff;
+  background: rgba(255, 255, 255, 0.88);
+  color: #000000;
 }
 
 .w-btn {
-  border: none;
-  border-radius: 8px;
-  background: #0b7a75;
-  color: #fff;
+  border: 1px solid #000000;
+  border-radius: 10px;
+  background: #000000;
+  color: #ffffff;
   padding: 0.55rem 0.95rem;
+  font-family: inherit;
   font-weight: 600;
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   cursor: pointer;
   display: inline-block;
   text-decoration: none;
 }
 
-.w-btn-sm { padding: 0.35rem 0.7rem; font-size: 0.82rem; }
-.w-muted { color: #566e6a; font-size: 0.84rem; }
+.w-btn-sm { padding: 0.35rem 0.7rem; font-size: 0.8rem; }
+.w-muted { color: rgba(0, 0, 0, 0.56); font-size: 0.84rem; }
 .mono { font-family: ui-monospace, Consolas, monospace; font-size: 0.82rem; }
 
 .w-meta {
@@ -109,52 +130,56 @@ body {
 
 .w-badge {
   display: inline-block;
-  padding: 0.18rem 0.55rem;
-  border-radius: 999px;
-  font-size: 0.72rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 1000px;
+  font-size: 0.71rem;
   font-weight: 700;
 }
 
-.w-badge-active { background: #e6f7ee; color: #0e7a48; }
-.w-badge-overdue { background: #fff4e2; color: #b45309; }
-.w-badge-escalated { background: #fdecec; color: #b42318; }
-.w-badge-resolved { background: #e8eef6; color: #364760; }
+.w-badge-active { background: rgba(0, 0, 0, 0.06); color: #111111; border: 1px solid rgba(0, 0, 0, 0.14); }
+.w-badge-overdue { background: rgba(0, 0, 0, 0.14); color: #000000; border: 1px solid rgba(0, 0, 0, 0.35); }
+.w-badge-escalated { background: #000000; color: #ffffff; }
+.w-badge-resolved { background: #ffffff; color: #444444; border: 1px solid rgba(0, 0, 0, 0.2); }
 
-.w-link { color: #0b7a75; font-weight: 600; font-size: 0.88rem; text-decoration: none; }
+.w-link { color: #000000; font-weight: 600; font-size: 0.88rem; text-decoration: underline; }
 
 .w-flash {
   padding: 0.7rem 0.9rem;
-  border-radius: 8px;
+  border-radius: 10px;
   margin-bottom: 0.75rem;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  color: #000000;
 }
+.w-flash-success { border-left: 4px solid #000000; }
+.w-flash-error { background: #000000; color: #ffffff; }
 
-.w-flash-success { background: #e6f7ee; color: #0e7a48; }
-.w-flash-error { background: #fdecec; color: #b42318; }
-.w-flash-info { background: #e6f0ff; color: #0949c4; }
-
-.w-bottom-nav {
+.w-tabs {
   position: fixed;
   bottom: 0;
   left: 0;
   right: 0;
-  background: #fff;
-  border-top: 1px solid #d7e5e2;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  background: rgba(255, 255, 255, 0.76);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+  display: flex;
+  justify-content: space-around;
+  padding: 0.5rem 0.25rem;
   z-index: 20;
 }
 
-.w-bottom-nav a {
-  text-align: center;
-  padding: 0.75rem 0.25rem;
+.w-tabs a {
   text-decoration: none;
-  color: #49635f;
-  font-size: 0.84rem;
+  color: rgba(0, 0, 0, 0.6);
+  font-size: 0.8rem;
   font-weight: 600;
+  padding: 0.35rem 0.65rem;
+  border-radius: 1000px;
 }
 
-.w-bottom-nav a.active {
-  color: #0b7a75;
-  border-top: 3px solid #0b7a75;
+.w-tabs a.active {
+  background: #000000;
+  color: #ffffff;
 }

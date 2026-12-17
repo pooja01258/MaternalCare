@@ -4,12 +4,12 @@
 <div class="grid grid-4">
   <div class="card">
     <div class="kpi-label">Escalated (14+ Days)</div>
-    <div class="kpi-value" style="color:var(--danger);">{{ escalated_cases|length }}</div>
+    <div class="kpi-value">{{ escalated_cases|length }}</div>
     <div class="muted">Requires supervisor intervention</div>
   </div>
   <div class="card">
     <div class="kpi-label">Active Overdue (&lt;14 Days)</div>
-    <div class="kpi-value" style="color:var(--warn);">{{ overdue_cases|length }}</div>
+    <div class="kpi-value">{{ overdue_cases|length }}</div>
     <div class="muted">In ASHA follow-up window</div>
   </div>
   <div class="card">
@@ -19,13 +19,13 @@
   </div>
   <div class="card">
     <div class="kpi-label">ASHA Workers Tracked</div>
-    <div class="kpi-value" style="color:var(--teal);">{{ analytics.worker_breakdown|length }}</div>
+    <div class="kpi-value">{{ analytics.worker_breakdown|length }}</div>
     <div class="muted">{{ analytics.summary.total_followups }} follow-up actions</div>
   </div>
 </div>
 
 {% if authority_insight %}
-<div class="card" style="border-left:4px solid var(--teal);background:#f6fbfa;">
+<div class="card" style="border-left:4px solid #000000;">
   <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;align-items:center;margin-bottom:0.35rem;">
     <div>
       <strong>Hindsight Systemic Memory Reflection</strong>
