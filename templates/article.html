@@ -14,13 +14,36 @@
     </h1>
 
     <div class="muted" style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center;margin-bottom:1rem;padding-bottom:0.9rem;border-bottom:1px solid var(--border);">
-      <span><strong>Team:</strong> Goutham (<span class="mono">goutham-11-16</span>) &amp; Pooja (<span class="mono">pooja01258</span>)</span>
+      <span>
+        <strong>Team:</strong> Goutham, M Pooja Sree, M Yasaschandrika, K Nishitha Chowdhary, M Pavani
+      </span>
       <span>·</span>
       <a href="https://github.com/pooja01258/MaternalCare" target="_blank" rel="noopener" style="color:#000;font-weight:600;">GitHub Repo</a>
       <span>·</span>
       <a href="{{ url_for('index') }}" style="color:#000;font-weight:600;">Live Web App</a>
       <span>·</span>
       <a href="{{ url_for('agent_console') }}" style="color:#000;font-weight:600;">Hindsight AI Console</a>
+    </div>
+
+    <div class="grid grid-2" style="margin-bottom:1.25rem;">
+      <div style="border:1px solid rgba(0,0,0,0.12);border-radius:12px;padding:0.95rem;background:rgba(255,255,255,0.65);">
+        <div class="kpi-label" style="margin-bottom:0.35rem;">System &amp; Memory Stack</div>
+        <ul style="margin:0;padding-left:1.1rem;font-size:0.88rem;line-height:1.55;">
+          <li><strong>Backend:</strong> Python Flask on Vercel + Neon Postgres (<span class="mono">DATABASE_URL</span>)</li>
+          <li><strong>Memory Layer:</strong> Hindsight Cloud (<span class="mono">retain / recall / reflect</span>) + SQLite fallback</li>
+          <li><strong>LLM Synthesis:</strong> Groq API (<span class="mono">GROQ_API_KEY</span>) for care &amp; outreach briefs</li>
+          <li><strong>Automation:</strong> Daily Vercel Cron (<span class="mono">/api/cron/overdue</span>) for 14-day escalation</li>
+        </ul>
+      </div>
+      <div style="border:1px solid rgba(0,0,0,0.12);border-radius:12px;padding:0.95rem;background:rgba(255,255,255,0.65);">
+        <div class="kpi-label" style="margin-bottom:0.35rem;">Clients, Safety &amp; Verification</div>
+        <ul style="margin:0;padding-left:1.1rem;font-size:0.88rem;line-height:1.55;">
+          <li><strong>Web &amp; Mobile:</strong> Black &amp; White Liquid Glass Web UI + ASHA Worker PWA &amp; Android APK</li>
+          <li><strong>Identity &amp; Privacy:</strong> Project Registration IDs (<span class="mono">MC-YYYY-NNNN</span>) &amp; simulated ABHA</li>
+          <li><strong>Reliability:</strong> Sliding-window rate limiter + 9/9 passing unit tests</li>
+          <li><strong>Disclaimer:</strong> Fictional synthetic data only; not for clinical deployment</li>
+        </ul>
+      </div>
     </div>
 
     <p>
