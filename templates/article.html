@@ -100,6 +100,14 @@
       The registration ID scopes the observation to a patient bank. The text records an event in plain language, which the memory layer can later retrieve in response to a relevant query. Follow-up attempts are retained in the same style, so a later brief can include what was tried and any barriers noted.
     </p>
 
+    <p>Multi-signal <span class="mono">recall()</span> scoring in <span class="mono">hindsight_agent.py</span> (combining keyword, entity, bank scope, and recency):</p>
+    <pre style="background:#0a0a0a;color:#f5f5f7;padding:1rem;border-radius:10px;overflow-x:auto;font-size:0.84rem;line-height:1.45;"><code>token_overlap = len(query_tokens &amp; row_tokens) / max(len(query_tokens), 1) if query_tokens else 0.25
+entity_overlap = len(query_entities &amp; row_entities) * 0.45
+bank_boost = 0.35 if row["bank_id"] == bank_id else 0.0
+recency_boost = 0.25 * (1.0 - (idx / total_rows))
+
+score = round(token_overlap + entity_overlap + bank_boost + recency_boost, 3)</code></pre>
+
     <figure style="margin:1.25rem 0;">
       <img src="{{ url_for('static', filename='article_screenshots/web_agent.png') }}" alt="MaternalCare Hindsight AI Console" style="width:100%;border-radius:12px;border:1px solid rgba(0,0,0,0.14);">
       <figcaption class="muted" style="margin-top:0.4rem;text-align:center;">
@@ -163,6 +171,21 @@
 
     <p>Embedding the hosted HTTPS backend in the Android Worker APK (<span class="mono">android_worker_app/app/build.gradle</span>):</p>
     <pre style="background:#0a0a0a;color:#f5f5f7;padding:1rem;border-radius:10px;overflow-x:auto;font-size:0.84rem;line-height:1.45;"><code>buildConfigField "String", "WORKER_APP_URL", "\"https://maternalcare-sage.vercel.app/worker\""</code></pre>
+
+    <p>Dual SQLite + Neon Postgres (<span class="mono">DATABASE_URL</span>) connection routing in <span class="mono">database.py</span>:</p>
+    <pre style="background:#0a0a0a;color:#f5f5f7;padding:1rem;border-radius:10px;overflow-x:auto;font-size:0.84rem;line-height:1.45;"><code>def is_postgres(db_path: str | None = None) -&gt; bool:
+    if db_path or os.environ.get("MATERNALCARE_DB"):
+        return False
+    url = get_database_url()
+    return url.startswith("postgres://") or url.startswith("postgresql://")</code></pre>
+
+    <p>Per-tier sliding-window rate limiting in <span class="mono">rate_limiter.py</span>:</p>
+    <pre style="background:#0a0a0a;color:#f5f5f7;padding:1rem;border-radius:10px;overflow-x:auto;font-size:0.84rem;line-height:1.45;"><code>DEFAULT_RULES: dict[str, RateLimitRule] = {
+    "read": RateLimitRule(name="read", max_requests=120, window_seconds=60),
+    "write": RateLimitRule(name="write", max_requests=30, window_seconds=60),
+    "abha": RateLimitRule(name="abha", max_requests=20, window_seconds=60),
+    "system": RateLimitRule(name="system", max_requests=10, window_seconds=60),
+}</code></pre>
 
     <div class="grid grid-3" style="margin:1.25rem 0;">
       <figure style="margin:0;">
