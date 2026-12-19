@@ -59,7 +59,12 @@
       {% if unread_alert_count %}
         <span class="badge badge-escalated">{{ unread_alert_count }} alert(s)</span>
       {% endif %}
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('article_page') }}">Article</a>
       <a class="btn btn-secondary btn-sm" href="{{ url_for('logout') }}">Switch / Logout</a>
+    </div>
+    {% else %}
+    <div class="user-pill">
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('article_page') }}">Read Article</a>
     </div>
     {% endif %}
   </header>

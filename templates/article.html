@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block title %}A Missed Checkup Is a Workflow Failure — MaternalCare Article{% endblock %}
+{% block content %}
+<article style="max-width:900px;margin:0 auto;">
+  <div class="card">
+    <div style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;margin-bottom:0.75rem;">
+      <span class="badge badge-escalated">Technical Case Study</span>
+      <span class="badge badge-active">Hindsight Memory</span>
+      <span class="badge badge-active">MaternalCare</span>
+    </div>
+
+    <h1 style="font-size:1.85rem;line-height:1.22;letter-spacing:-0.025em;margin:0 0 0.75rem;">
+      A Missed Checkup Is a Workflow Failure. I Added Memory to the Follow-Up Loop.
+    </h1>
+
+    <div class="muted" style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center;margin-bottom:1rem;padding-bottom:0.9rem;border-bottom:1px solid var(--border);">
+      <span><strong>Team:</strong> Goutham (<span class="mono">goutham-11-16</span>) &amp; Pooja (<span class="mono">pooja01258</span>)</span>
+      <span>·</span>
+      <a href="https://github.com/pooja01258/MaternalCare" target="_blank" rel="noopener" style="color:#000;font-weight:600;">GitHub Repo</a>
+      <span>·</span>
+      <a href="{{ url_for('index') }}" style="color:#000;font-weight:600;">Live Web App</a>
+      <span>·</span>
+      <a href="{{ url_for('agent_console') }}" style="color:#000;font-weight:600;">Hindsight AI Console</a>
+    </div>
+
+    <p>
+      A checkup date in a database does not bring someone back to care. The useful question is what happens after that date passes: who notices, what has already been tried, and what should the next worker know before reaching out?
+    </p>
+    <p>
+      That question shaped MaternalCare, a staff-facing prototype for antenatal visit tracking and follow-up. I built it around a practical sequence: record a visit and its next due date, identify overdue cases, coordinate outreach, and keep the context of earlier attempts available. The project uses Hindsight as a memory layer for patient-specific and facility-wide context.
+    </p>
+
+    <figure style="margin:1.25rem 0;">
+      <img src="{{ url_for('static', filename='article_screenshots/web_home.png') }}" alt="MaternalCare Hospital Staff Home Dashboard" style="width:100%;border-radius:12px;border:1px solid rgba(0,0,0,0.14);">
+      <figcaption class="muted" style="margin-top:0.4rem;text-align:center;">
+        MaternalCare staff workspace: overdue detection, 14-day escalation counts, and quick navigation.
+      </figcaption>
+    </figure>
+
+    <h2>The gap between a record and a follow-up</h2>
+    <p>
+      Paper records can make it slow to reconstruct a visit history, especially when people and facilities need to coordinate. A basic digital register improves lookup, but it still leaves a worker to piece together what happened across several interactions. A missed visit is not one isolated fact. It may follow an earlier phone call that went unanswered, a transport problem, or a home visit that worked better than a call.
+    </p>
+    <p>
+      MaternalCare is designed for healthcare staff, ASHA and ANM workers, and supervisors. A record can include checkups and a next due date; the application surfaces overdue cases and supports follow-up notes. The code also defines an escalation path for unresolved cases after 14 days, with the clock starting from the stored <span class="mono">overdue_since</span> date. A verified checkup can resolve an open overdue episode.
+    </p>
+    <p>
+      The point is coordination. The software does not diagnose, recommend treatment, or replace a clinician’s judgment.
+    </p>
+
+    <figure style="margin:1.25rem 0;">
+      <img src="{{ url_for('static', filename='article_screenshots/web_dashboard.png') }}" alt="MaternalCare Follow-up Dashboard" style="width:100%;border-radius:12px;border:1px solid rgba(0,0,0,0.14);">
+      <figcaption class="muted" style="margin-top:0.4rem;text-align:center;">
+        Follow-up dashboard surfacing overdue (&lt;14 days) and escalated (14+ days) antenatal cases.
+      </figcaption>
+    </figure>
+
+    <h2>Why add memory to a tracking system?</h2>
+    <p>
+      Ordinary application data answers questions such as “When was the last checkup?” and “What is the next due date?” Agent memory can help with a different question: “What relevant context from earlier interactions should be considered now?”
+    </p>
+    <p>
+      MaternalCare uses Hindsight’s <span class="mono">retain</span>, <span class="mono">recall</span>, and <span class="mono">reflect</span> pattern. Checkups and follow-up observations are retained under a patient-specific bank such as <span class="mono">patient:MC-2026-0001</span>; broader context can live in a facility bank. When a worker opens a case, the application can request a patient brief. The authority view can ask for a reflection over escalated cases. These are ways to bring prior context into a current workflow, rather than asking a worker to search through every note manually.
+    </p>
+    <p>
+      The implementation keeps a local SQLite-backed memory store and can also connect to Hindsight Cloud when configured. That distinction matters: running the prototype without credentials exercises the local fallback, while a configured deployment can sync memory to the remote service. The project’s README describes both modes; they should not be presented as interchangeable production guarantees.
+    </p>
+
+    <p>Here is the shape of a retain call from the application after a checkup is recorded:</p>
+    <pre style="background:#0a0a0a;color:#f5f5f7;padding:1rem;border-radius:10px;overflow-x:auto;font-size:0.85rem;line-height:1.45;"><code>hindsight_agent.retain(
+    conn_obj,
+    f"patient:{patient['registration_id']}",
+    f"Checkup recorded on {checkup_date}; next due {next_checkup_date or 'not scheduled'}.",
+    memory_type="experience",
+)</code></pre>
+    <p>
+      The registration ID scopes the observation to a patient bank. The text records an event in plain language, which the memory layer can later retrieve in response to a relevant query. Follow-up attempts are retained in the same style, so a later brief can include what was tried and any barriers noted.
+    </p>
+
+    <figure style="margin:1.25rem 0;">
+      <img src="{{ url_for('static', filename='article_screenshots/web_agent.png') }}" alt="MaternalCare Hindsight AI Console" style="width:100%;border-radius:12px;border:1px solid rgba(0,0,0,0.14);">
+      <figcaption class="muted" style="margin-top:0.4rem;text-align:center;">
+        Hindsight AI Console showing live <span class="mono">reflect</span>, <span class="mono">retain</span>, and the Learning Curve progression.
+      </figcaption>
+    </figure>
+
+    <h2>Keep the clock in the database; use memory for context</h2>
+    <p>
+      One design choice was to keep overdue status deterministic. Memory should not decide whether a date has passed or whether a 14-day threshold was reached. Those are rules the application can calculate directly from stored dates.
+    </p>
+    <p>
+      The status refresh reads the latest checkup and its due date, marks a case overdue when appropriate, records the date the overdue episode began, and escalates after the configured interval. That makes the basic workflow inspectable: the team can see the date fields and the transition logic. Hindsight has a complementary role. It can help collect relevant past observations for a worker or supervisor while leaving deadline calculation to ordinary application code.
+    </p>
+    <p>
+      This boundary is important in a health-related workflow. A memory result can be incomplete, irrelevant, or phrased in a way that needs human interpretation. It should support a worker’s preparation, not silently change a case’s clinical status or decide what care a person receives.
+    </p>
+    <p>
+      In the current code, the integration is visible in the routes and the <span class="mono">hindsight_agent.py</span> module. The agent exposes retain, recall, and reflect operations and supports a Hindsight SDK path when the service is configured. The local fallback is useful for development and offline demonstrations, but it is not proof that a production memory service has been deployed.
+    </p>
+
+    <figure style="margin:1.25rem 0;">
+      <img src="{{ url_for('static', filename='article_screenshots/web_patient.png') }}" alt="Patient Detail with Hindsight Copilot" style="width:100%;border-radius:12px;border:1px solid rgba(0,0,0,0.14);">
+      <figcaption class="muted" style="margin-top:0.4rem;text-align:center;">
+        Patient record view surfacing the Hindsight AI Care &amp; Outreach Copilot alongside deterministic due dates.
+      </figcaption>
+    </figure>
+
+    <h2>A concrete interaction — Web &amp; Android Worker App</h2>
+    <p>
+      Imagine a worker opens an overdue record before making another contact. Without a useful history, the interface can show the due date and perhaps the latest status, but the worker still needs to search notes or ask a colleague what was already attempted.
+    </p>
+    <p>
+      With retained context, the case brief can bring forward relevant observations: a previous call did not connect, a transport issue was mentioned, or an earlier home visit was completed. The worker can then decide how to proceed and record the result. Later, that new observation becomes part of the history available to a future interaction.
+    </p>
+    <p>
+      That is the behavior I want to make easy to demonstrate: record an event, retrieve related context, and prepare a more informed follow-up. The system should not claim that memory alone improves health outcomes. It can make information easier to carry across handoffs; whether that improves service delivery requires careful evaluation with the people who would use it.
+    </p>
+
+    <div class="grid grid-3" style="margin:1.25rem 0;">
+      <figure style="margin:0;">
+        <img src="{{ url_for('static', filename='article_screenshots/mobile_1.png') }}" alt="ASHA Worker Android App View 1" style="width:100%;border-radius:14px;border:1px solid rgba(0,0,0,0.16);">
+        <figcaption class="muted" style="margin-top:0.35rem;text-align:center;font-size:0.8rem;">Android Worker App — Case Queue</figcaption>
+      </figure>
+      <figure style="margin:0;">
+        <img src="{{ url_for('static', filename='article_screenshots/mobile_2.png') }}" alt="ASHA Worker Android App View 2" style="width:100%;border-radius:14px;border:1px solid rgba(0,0,0,0.16);">
+        <figcaption class="muted" style="margin-top:0.35rem;text-align:center;font-size:0.8rem;">Android Worker App — Hindsight Brief</figcaption>
+      </figure>
+      <figure style="margin:0;">
+        <img src="{{ url_for('static', filename='article_screenshots/mobile_3.png') }}" alt="ASHA Worker Android App View 3" style="width:100%;border-radius:14px;border:1px solid rgba(0,0,0,0.16);">
+        <figcaption class="muted" style="margin-top:0.35rem;text-align:center;font-size:0.8rem;">Android Worker App — Follow-Up &amp; GPS</figcaption>
+      </figure>
+    </div>
+
+    <h2>What I learned building the loop</h2>
+    <p>
+      <strong>1. Dates need explicit semantics.</strong> A due date and an overdue-start date are different values. Starting the escalation clock when a case is first marked overdue avoids quietly redefining the rule as “due date plus 14 days.”
+    </p>
+    <p>
+      <strong>2. Memory needs a useful scope.</strong> Patient-specific context and facility-wide patterns answer different questions. Keeping them in separate banks makes the intended retrieval boundary easier to reason about.
+    </p>
+    <p>
+      <strong>3. A fallback helps development, but label it.</strong> Local storage makes it possible to exercise the workflow without network credentials. The interface and documentation still need to tell operators whether they are using local memory or a remote Hindsight service.
+    </p>
+    <p>
+      <strong>4. Human review belongs in the design.</strong> A remembered note can inform outreach, but a worker should be able to verify it, correct it, or ignore it. In a real deployment, access controls, audit trails, retention rules, consent, security review, and field testing would be prerequisites—not polish to add later.
+    </p>
+    <p>
+      MaternalCare is a prototype, not a deployed healthcare service. Its sample data is synthetic, and simulated identity lookups or alerts should not be mistaken for live integrations. Before real use, the system would need privacy and security assessment, reliable role-based access, validation with healthcare workers, and a clear process for correcting inaccurate records.
+    </p>
+    <p>
+      For engineers exploring persistent context in agents, the
+      <a href="https://github.com/vectorize-io/hindsight" target="_blank" rel="noopener" style="color:#000;font-weight:600;">Hindsight GitHub repository</a>,
+      <a href="https://hindsight.vectorize.io/" target="_blank" rel="noopener" style="color:#000;font-weight:600;">Hindsight documentation</a>,
+      and Vectorize’s overview of
+      <a href="https://vectorize.io/what-is-agent-memory" target="_blank" rel="noopener" style="color:#000;font-weight:600;">agent memory</a>
+      are useful starting points. The implementation lesson I’m taking away is simple: keep business rules explicit, and use memory to make the history around those rules easier to act on.
+    </p>
+  </div>
+</article>
+{% endblock %}

@@ -1100,6 +1100,11 @@ def create_app(db_path: str | None = None, seed_if_empty: bool = True) -> Flask:
     # JSON APIs (used by Worker PWA, ABHA autofill, Rate-limit & Analytics)
     # ------------------------------------------------------------------
 
+    @app.route("/article")
+    @rate_limit(limiter, "read")
+    def article_page():
+        return render_template("article.html")
+
     @app.route("/api/health")
     @rate_limit(limiter, "read")
     def api_health():
