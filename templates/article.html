@@ -121,6 +121,16 @@
       In the current code, the integration is visible in the routes and the <span class="mono">hindsight_agent.py</span> module. The agent exposes retain, recall, and reflect operations and supports a Hindsight SDK path when the service is configured. The local fallback is useful for development and offline demonstrations, but it is not proof that a production memory service has been deployed.
     </p>
 
+    <p>Here is the deterministic 14-day escalation clock in <span class="mono">database.py</span>:</p>
+    <pre style="background:#0a0a0a;color:#f5f5f7;padding:1rem;border-radius:10px;overflow-x:auto;font-size:0.84rem;line-height:1.45;"><code>if today_dt &gt; due_dt:
+    overdue_since = patient["overdue_since"] or today_str
+    overdue_dt = date.fromisoformat(overdue_since)
+    days_overdue = (today_dt - overdue_dt).days
+    episode_key = f"{latest['id']}:{overdue_since}"
+
+    if days_overdue &gt;= 14:
+        new_status = "escalated"</code></pre>
+
     <figure style="margin:1.25rem 0;">
       <img src="{{ url_for('static', filename='article_screenshots/web_patient.png') }}" alt="Patient Detail with Hindsight Copilot" style="width:100%;border-radius:12px;border:1px solid rgba(0,0,0,0.14);">
       <figcaption class="muted" style="margin-top:0.4rem;text-align:center;">
@@ -138,6 +148,21 @@
     <p>
       That is the behavior I want to make easy to demonstrate: record an event, retrieve related context, and prepare a more informed follow-up. The system should not claim that memory alone improves health outcomes. It can make information easier to carry across handoffs; whether that improves service delivery requires careful evaluation with the people who would use it.
     </p>
+
+    <p>Generating a personalized care &amp; outreach brief via <span class="mono">reflect()</span> in <span class="mono">hindsight_agent.py</span>:</p>
+    <pre style="background:#0a0a0a;color:#f5f5f7;padding:1rem;border-radius:10px;overflow-x:auto;font-size:0.84rem;line-height:1.45;"><code>def get_patient_brief(self, conn, patient, checkups=None, followups=None):
+    bank_id = f"patient:{patient['registration_id']}"
+    query = (
+        f"Care risks, missed checkup reasons, outreach preferences, and next steps for "
+        f"{patient['full_name']} ({patient['registration_id']}, status {patient['case_status']})"
+    )
+    return self.reflect(conn, bank_id, query, patient_context={
+        "registration_id": patient["registration_id"],
+        "case_status": patient["case_status"],
+    })</code></pre>
+
+    <p>Embedding the hosted HTTPS backend in the Android Worker APK (<span class="mono">android_worker_app/app/build.gradle</span>):</p>
+    <pre style="background:#0a0a0a;color:#f5f5f7;padding:1rem;border-radius:10px;overflow-x:auto;font-size:0.84rem;line-height:1.45;"><code>buildConfigField "String", "WORKER_APP_URL", "\"https://maternalcare-sage.vercel.app/worker\""</code></pre>
 
     <div class="grid grid-3" style="margin:1.25rem 0;">
       <figure style="margin:0;">
